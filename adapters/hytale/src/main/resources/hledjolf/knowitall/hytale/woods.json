@@ -1,0 +1,214 @@
+{
+  "format": "knowitall.sidecar",
+  "format_version": "1.2",
+  "mod": "Hledjolf:KnowItAll",
+  "sets": [
+    {
+      "id": "zone1",
+      "names": "knowitall.set.zone1",
+      "display": "implicit",
+      "membersFrom": {
+        "kind": "place",
+        "match": "Zone1_*"
+      },
+      "collectedBy": "visit"
+    },
+    {
+      "id": "zone2",
+      "names": "knowitall.set.zone2",
+      "display": "implicit",
+      "membersFrom": {
+        "kind": "place",
+        "match": "Zone2_*"
+      },
+      "collectedBy": "visit"
+    },
+    {
+      "id": "zone3",
+      "names": "knowitall.set.zone3",
+      "display": "implicit",
+      "membersFrom": {
+        "kind": "place",
+        "match": "Zone3_*"
+      },
+      "collectedBy": "visit"
+    },
+    {
+      "id": "zone4",
+      "names": "knowitall.set.zone4",
+      "display": "implicit",
+      "membersFrom": {
+        "kind": "place",
+        "match": "Zone4_*"
+      },
+      "collectedBy": "visit"
+    },
+    {
+      "id": "woods_zone1",
+      "names": "knowitall.set.woods_zone1",
+      "members": [
+        "item:Wood_Beech_Trunk",
+        "item:Wood_Oak_Trunk",
+        "item:Wood_Ash_Trunk",
+        "item:Wood_Birch_Trunk",
+        "item:Wood_Aspen_Trunk"
+      ],
+      "collectedBy": "pickup",
+      "reveal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone1",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone1",
+            "minCollected": 1
+          }
+        ]
+      },
+      "revealTotal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone1",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone1",
+            "minCollected": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "woods_zone2",
+      "names": "knowitall.set.woods_zone2",
+      "members": [
+        "item:Wood_Dry_Trunk",
+        "item:Wood_Beech_Trunk",
+        "item:Wood_Gumboab_Trunk"
+      ],
+      "collectedBy": "pickup",
+      "reveal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone2",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone2",
+            "minCollected": 1
+          }
+        ]
+      },
+      "revealTotal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone2",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone2",
+            "minCollected": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "woods_zone3",
+      "names": "knowitall.set.woods_zone3",
+      "members": [
+        "item:Wood_Fir_Trunk",
+        "item:Wood_Cedar_Trunk",
+        "item:Wood_Redwood_Trunk",
+        "item:Wood_Ash_Trunk"
+      ],
+      "collectedBy": "pickup",
+      "reveal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone3",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone3",
+            "minCollected": 1
+          }
+        ]
+      },
+      "revealTotal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone3",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone3",
+            "minCollected": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "woods_zone4",
+      "names": "knowitall.set.woods_zone4",
+      "members": [
+        "item:Wood_Burnt_Trunk",
+        "item:Wood_Crystal_Trunk",
+        "item:Wood_Banyan_Trunk",
+        "item:Wood_Bamboo_Trunk",
+        "item:Wood_Jungle_Trunk",
+        "item:Wood_Fire_Trunk",
+        "item:Wood_Ash_Trunk"
+      ],
+      "collectedBy": "pickup",
+      "reveal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone4",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone4",
+            "minCollected": 1
+          }
+        ]
+      },
+      "revealTotal": {
+        "type": "all",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:zone4",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.collection",
+            "set": "set:woods_zone4",
+            "minCollected": 1
+          }
+        ]
+      }
+    }
+  ]
+}

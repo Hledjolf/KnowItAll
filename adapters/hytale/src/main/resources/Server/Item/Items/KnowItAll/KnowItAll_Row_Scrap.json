@@ -1,0 +1,38 @@
+{
+  "TranslationProperties": {
+    "Name": "knowitall.showcase.row.scrap",
+    "Description": "knowitall.items.book.description"
+  },
+  "Categories": [
+    "Items.Recipes"
+  ],
+  "Icon": "Icons/ItemsGenerated/Template_Lore_Note_Pages_A.png",
+  "IconProperties": {
+    "Scale": 1.2,
+    "Translation": [
+      -0.5,
+      -2.5
+    ],
+    "Rotation": [
+      165,
+      135,
+      130
+    ]
+  },
+  "Quality": "Common",
+  "Model": "Blocks/Miscellaneous/Note_Pages.blockymodel",
+  "Texture": "Blocks/Miscellaneous/Note_Journal_Texture.png",
+  "PlayerAnimationsId": "Item",
+  "MaxStack": 1,
+  "Interactions": {
+    "Secondary": {
+      "RequireNewClick": true,
+      "Interactions": [
+        {
+          "Type": "KnowItAll_Read_Book"
+        }
+      ]
+    }
+  },
+  "ItemSoundSetId": "ISS_Weapons_Books"
+}

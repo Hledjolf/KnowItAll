@@ -1,0 +1,252 @@
+{
+  "format": "questgenerator.quests",
+  "format_version": "1.1",
+  "kind": "quest",
+  "id": "showcase-field-notes",
+  "type": "side",
+  "title": "knowitall.quest.notes.title",
+  "summary": "knowitall.quest.notes.summary",
+  "zone": 1,
+  "band": "errand",
+  "showcase": {
+    "kind": "first"
+  },
+  "scope": {
+    "progress": "personal"
+  },
+  "availability": {
+    "start": "offer",
+    "repeat": "once"
+  },
+  "things": {
+    "scrap": {
+      "kind": "item"
+    }
+  },
+  "aliases": {
+    "here": {
+      "kind": "location",
+      "anchor": "player"
+    },
+    "at_start": {
+      "kind": "area",
+      "shape": "sphere",
+      "centre": "here",
+      "radius": 2
+    }
+  },
+  "setup": [
+    {
+      "do": "spawn_items",
+      "id": "scraps",
+      "thing": "scrap",
+      "count": 1,
+      "in": "at_start",
+      "placement": "ground"
+    }
+  ],
+  "steps": [
+    {
+      "id": "woods",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_woods",
+            "action": "break"
+          },
+          "show": "knowitall.quest.notes.woods.show",
+          "hint": "knowitall.quest.notes.woods.hint"
+        },
+        {
+          "type": "wait",
+          "until": {
+            "type": "any",
+            "of": [
+              {
+                "type": "knowitall.collection",
+                "set": "set:Hledjolf:KnowItAll/woods_zone1",
+                "minCollected": 2
+              },
+              {
+                "type": "knowitall.collection",
+                "set": "set:Hledjolf:KnowItAll/woods_zone2",
+                "minCollected": 2
+              },
+              {
+                "type": "knowitall.collection",
+                "set": "set:Hledjolf:KnowItAll/woods_zone3",
+                "minCollected": 2
+              },
+              {
+                "type": "knowitall.collection",
+                "set": "set:Hledjolf:KnowItAll/woods_zone4",
+                "minCollected": 2
+              }
+            ]
+          },
+          "show": "knowitall.quest.notes.woods2.show",
+          "hint": "knowitall.quest.notes.woods2.hint"
+        }
+      ]
+    },
+    {
+      "id": "flowers",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_plants",
+            "action": "harvest"
+          },
+          "show": "knowitall.quest.notes.pick.show",
+          "hint": "knowitall.quest.notes.pick.hint"
+        },
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_plants",
+            "action": "soft"
+          },
+          "show": "knowitall.quest.notes.cut.show",
+          "hint": "knowitall.quest.notes.cut.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "woods",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "chest",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "block",
+            "action": "open"
+          },
+          "show": "knowitall.quest.notes.chest.show",
+          "hint": "knowitall.quest.notes.chest.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "flowers",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "enemy",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "creature",
+            "fact": "health"
+          },
+          "show": "knowitall.quest.notes.enemy.show",
+          "hint": "knowitall.quest.notes.enemy.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "chest",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "place",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "place",
+            "fact": "visited"
+          },
+          "show": "knowitall.quest.notes.place.show",
+          "hint": "knowitall.quest.notes.place.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "enemy",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "scrap",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.collection",
+            "set": "set:Hledjolf:KnowItAll/showcase_row_your_boat",
+            "revealed": true
+          },
+          "show": "knowitall.quest.notes.scrap.show",
+          "hint": "knowitall.quest.notes.scrap.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "place",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "look",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_woods",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.notes.look.show",
+          "hint": "knowitall.quest.notes.look.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "scrap",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "done",
+      "requires": {
+        "type": "step",
+        "step": "look",
+        "is": "complete"
+      },
+      "terminal": "complete",
+      "journal": "knowitall.quest.notes.done"
+    }
+  ],
+  "cleanup": [
+    {
+      "do": "despawn",
+      "spawns": [
+        "scraps"
+      ]
+    }
+  ],
+  "bindings": {
+    "hytale": {
+      "things": {
+        "scrap": {
+          "item": "KnowItAll_Row_Scrap"
+        }
+      }
+    }
+  }
+}

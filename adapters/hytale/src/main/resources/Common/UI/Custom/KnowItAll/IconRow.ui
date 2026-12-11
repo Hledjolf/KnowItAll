@@ -1,0 +1,5 @@
+// One row of mini-icons: the page appends Icon.ui to it, left to right.
+Group {
+  LayoutMode: Left;
+  Anchor: (Height: 40);
+}

@@ -1,0 +1,112 @@
+{
+  "format": "questgenerator.quests",
+  "format_version": "1.1",
+  "kind": "quest",
+  "id": "showcase-somewhere-to-be",
+  "type": "side",
+  "title": "knowitall.quest.places.title",
+  "summary": "knowitall.quest.places.summary",
+  "zone": 1,
+  "band": "errand",
+  "showcase": {
+    "kind": "integration",
+    "with": [
+      "Hledjolf:Proscenium"
+    ],
+    "order": 1
+  },
+  "scope": {
+    "progress": "personal"
+  },
+  "availability": {
+    "start": "offer",
+    "repeat": "always"
+  },
+  "steps": [
+    {
+      "id": "find",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_places",
+            "action": "visit"
+          },
+          "show": "knowitall.quest.places.find.show",
+          "hint": "knowitall.quest.places.find.hint"
+        }
+      ]
+    },
+    {
+      "id": "look",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_places",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.places.look.show",
+          "hint": "knowitall.quest.places.look.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "find",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "mark",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_places",
+            "action": "mark"
+          },
+          "show": "knowitall.quest.places.mark.show",
+          "hint": "knowitall.quest.places.mark.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "look",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "name",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "set": "set:Hledjolf:KnowItAll/showcase_places",
+            "action": "name"
+          },
+          "show": "knowitall.quest.places.name.show",
+          "hint": "knowitall.quest.places.name.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "mark",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "done",
+      "requires": {
+        "type": "step",
+        "step": "name",
+        "is": "complete"
+      },
+      "terminal": "complete",
+      "journal": "knowitall.quest.places.done"
+    }
+  ]
+}

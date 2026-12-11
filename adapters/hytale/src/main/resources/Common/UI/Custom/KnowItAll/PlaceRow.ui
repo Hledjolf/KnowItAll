@@ -1,0 +1,27 @@
+// A row on the Places tab: a region, a place or one of the player's own groups, as Row.ui, with a button at its side
+// that shows or hides its marker on the map. The widths are fixed, so a long name wraps and the row grows with it.
+$C = "../Common.ui";
+
+Group {
+  LayoutMode: Left;
+  Anchor: (Bottom: 3);
+
+  Button #Button {
+    LayoutMode: Top;
+    Anchor: (Width: 296, Right: 4);
+    Padding: (Horizontal: 14, Vertical: 6);
+    Style: (...$C.@SecondaryButtonStyle);
+
+    Label #Label {
+      Text: "";
+      Style: (...$C.@SmallSecondaryButtonLabelStyle, Wrap: true, ShrinkTextToFit: false, RenderUppercase: false);
+    }
+  }
+
+  $C.@SmallSecondaryTextButton #Marker {
+    @Text = "Show";
+    @Anchor = (Width: 92);
+    Padding: (Horizontal: 0);
+    Visible: false;
+  }
+}

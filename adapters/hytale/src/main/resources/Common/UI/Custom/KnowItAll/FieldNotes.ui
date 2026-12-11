@@ -1,0 +1,353 @@
+// KnowItAll: Field Notes. Tabs on top (a tab shows once the player knows something on it); on the left, the
+// search box and the tab's rows, or for Materials a grid of mini-icons the search trims; on the right, the
+// selected entry's page, and for a collection its members as mini-icons, ??? cells after the known ones.
+// Everything shown is built on the server from the player's own knowledge; the page holds no data of its own.
+$C = "../Common.ui";
+
+$C.@PageOverlay {}
+
+$C.@Container {
+  Anchor: (Width: 1120, Height: 740);
+
+  #Title {
+    Group {
+      $C.@Title {
+        @Text = "Field Notes";
+      }
+    }
+  }
+
+  #Content {
+    LayoutMode: Top;
+
+    Group #Tabs {
+      LayoutMode: Left;
+      Anchor: (Height: 40, Bottom: 6);
+
+      $C.@SmallSecondaryTextButton #TabCollections {
+        @Text = "Collections";
+        @Anchor = (Width: 146, Right: 6);
+      }
+
+      $C.@SmallSecondaryTextButton #TabMaterials {
+        @Text = "Materials";
+        @Anchor = (Width: 146, Right: 6);
+      }
+
+      $C.@SmallSecondaryTextButton #TabCreatures {
+        @Text = "Creatures";
+        @Anchor = (Width: 146, Right: 6);
+      }
+
+      $C.@SmallSecondaryTextButton #TabPeoples {
+        @Text = "Peoples";
+        @Anchor = (Width: 146, Right: 6);
+      }
+
+      $C.@SmallSecondaryTextButton #TabPlaces {
+        @Text = "Places";
+        @Anchor = (Width: 146, Right: 6);
+      }
+
+      $C.@SmallSecondaryTextButton #TabRumours {
+        @Text = "Rumours";
+        @Anchor = (Width: 146, Right: 6);
+      }
+
+      // Operators only (OPERATOR-SETTINGS.md section 4).
+      $C.@SmallSecondaryTextButton #TabOperators {
+        @Text = "Operators";
+        @Anchor = (Width: 146);
+        Visible: false;
+      }
+    }
+
+    Group #Body {
+      FlexWeight: 1;
+      LayoutMode: Left;
+
+      Group #Left {
+        Anchor: (Width: 424);
+        LayoutMode: Top;
+        Padding: (Right: 12);
+
+        $C.@TextField #Search {
+          @Anchor = (Bottom: 6);
+          PlaceholderText: "Search what you know";
+        }
+
+        Label #Count {
+          Text: "";
+          Anchor: (Height: 20, Bottom: 4);
+          Style: (FontSize: 13, TextColor: #878e9c, VerticalAlignment: Center);
+        }
+
+        // Materials: mini-icons, half the game's slot size, with a tooltip each (IconRow.ui, Icon.ui).
+        Group #GridBox {
+          Visible: false;
+          FlexWeight: 1;
+          LayoutMode: TopScrolling;
+          ScrollbarStyle: $C.@DefaultScrollbarStyle;
+
+          Group #Grid {
+            LayoutMode: Top;
+          }
+        }
+
+        Group #List {
+          FlexWeight: 1;
+          LayoutMode: TopScrolling;
+          ScrollbarStyle: $C.@DefaultScrollbarStyle;
+        }
+
+        // Turns the pages of a list or grid too long for one.
+        Group #Pages {
+          Visible: false;
+          LayoutMode: Left;
+          Anchor: (Height: 32, Top: 6);
+
+          $C.@SmallSecondaryTextButton #PageBack {
+            @Text = "Back";
+            @Anchor = (Width: 100);
+          }
+
+          Label #PageText {
+            Text: "";
+            Anchor: (Width: 200);
+            Style: (FontSize: 14, TextColor: #c9d1d9, HorizontalAlignment: Center, VerticalAlignment: Center);
+          }
+
+          $C.@SmallSecondaryTextButton #PageOn {
+            @Text = "More";
+            @Anchor = (Width: 100);
+          }
+        }
+      }
+
+      Group #Right {
+        FlexWeight: 1;
+        LayoutMode: Top;
+
+        Label #Heading {
+          Text: "";
+          Anchor: (Bottom: 2);
+          Style: (FontSize: 22, RenderBold: true, Wrap: true);
+        }
+
+        Label #Meta {
+          Text: "";
+          Anchor: (Bottom: 8);
+          Style: (FontSize: 13, TextColor: #878e9c, Wrap: true);
+        }
+
+        // Operators only: the Operators tab, and an operator's look at a player's notes (OPERATOR-SETTINGS.md
+        // section 4). Each button runs the /fieldnotes op command it's named for.
+        Group #OpBox {
+          Visible: false;
+          LayoutMode: Top;
+          Anchor: (Bottom: 8);
+
+          Group #OpMain {
+            Visible: false;
+            LayoutMode: Left;
+            Anchor: (Height: 32, Bottom: 6);
+
+            $C.@SmallSecondaryTextButton #OpView {
+              @Text = "Look at their notes";
+              @Anchor = (Width: 220, Right: 8);
+              Visible: false;
+            }
+
+            $C.@SmallSecondaryTextButton #OpSettings {
+              @Text = "Open the settings window";
+              @Anchor = (Width: 260);
+              Visible: false;
+            }
+          }
+
+          Group #OpViewing {
+            Visible: false;
+            LayoutMode: Left;
+            Anchor: (Height: 32, Bottom: 6);
+
+            $C.@SmallSecondaryTextButton #OpBack {
+              @Text = "Back to Operators";
+              @Anchor = (Width: 200, Right: 8);
+            }
+
+            $C.@SmallSecondaryTextButton #OpForgetThis {
+              @Text = "Forget this for them";
+              @Anchor = (Width: 230);
+              Visible: false;
+            }
+          }
+
+          Group #OpTools {
+            Visible: false;
+            LayoutMode: Top;
+            Anchor: (Bottom: 4);
+
+            $C.@TextField #OpText {
+              @Anchor = (Bottom: 4);
+              PlaceholderText: "A subject, set:<id>, kind:<kind>, all, or a book";
+            }
+
+            Group {
+              LayoutMode: Left;
+              Anchor: (Height: 32);
+
+              $C.@SmallSecondaryTextButton #OpForget {
+                @Text = "Forget";
+                @Anchor = (Width: 110, Right: 8);
+              }
+
+              $C.@SmallSecondaryTextButton #OpGrant {
+                @Text = "Grant";
+                @Anchor = (Width: 110, Right: 8);
+              }
+
+              $C.@SmallSecondaryTextButton #OpCorrect {
+                @Text = "Correct";
+                @Anchor = (Width: 120, Right: 8);
+              }
+
+              $C.@SmallSecondaryTextButton #OpGive {
+                @Text = "Give book";
+                @Anchor = (Width: 140);
+              }
+            }
+          }
+
+          // This world's own settings, each with a button to use the server's (GroupRow.ui).
+          Group #OpRows {
+            LayoutMode: Top;
+          }
+        }
+
+        // Sing the selected song (or line) to the players nearby.
+        Group #SingBox {
+          Visible: false;
+          LayoutMode: Left;
+          Anchor: (Height: 32, Bottom: 8);
+
+          $C.@SmallSecondaryTextButton #Sing {
+            @Text = "Sing";
+            @Anchor = (Width: 110);
+          }
+        }
+
+        // What it drops and where it comes from: in words, or as counts.
+        Group #CountsBox {
+          Visible: false;
+          LayoutMode: Left;
+          Anchor: (Height: 32, Bottom: 8);
+
+          $C.@SmallSecondaryTextButton #Counts {
+            @Text = "Counts";
+            @Anchor = (Width: 130);
+          }
+        }
+
+        // Its marker on the map, and those of everything in it.
+        Group #MarkerBox {
+          Visible: false;
+          LayoutMode: Left;
+          Anchor: (Height: 32, Bottom: 8);
+
+          $C.@SmallSecondaryTextButton #MarkThis {
+            @Text = "Show on map";
+            @Anchor = (Width: 180, Right: 8);
+            Visible: false;
+          }
+
+          $C.@SmallSecondaryTextButton #MarkAll {
+            @Text = "Show all on map";
+            @Anchor = (Width: 200);
+            Visible: false;
+          }
+        }
+
+        // A name of the player's own for what's selected, which only they see; and back to its own name.
+        Group #RenameBox {
+          Visible: false;
+          LayoutMode: Left;
+          Anchor: (Height: 38, Bottom: 8);
+
+          $C.@TextField #RenameText {
+            @Anchor = (Width: 260, Right: 8);
+            PlaceholderText: "A name of your own";
+          }
+
+          $C.@SmallSecondaryTextButton #Rename {
+            @Text = "Rename";
+            @Anchor = (Width: 120, Top: 3, Right: 8);
+          }
+
+          $C.@SmallSecondaryTextButton #RenameClear {
+            @Text = "Its own name";
+            @Anchor = (Width: 160, Top: 3);
+            Visible: false;
+          }
+        }
+
+        // The player's own groups of places: type a name to put this one in it.
+        Group #GroupBox {
+          Visible: false;
+          LayoutMode: Top;
+          Anchor: (Bottom: 8);
+
+          Group {
+            LayoutMode: Left;
+            Anchor: (Height: 38, Bottom: 4);
+
+            $C.@TextField #GroupName {
+              @Anchor = (Width: 300, Right: 8);
+              PlaceholderText: "A group of your own";
+            }
+
+            $C.@SmallSecondaryTextButton #GroupJoin {
+              @Text = "Put in group";
+              @Anchor = (Width: 150, Top: 3);
+            }
+          }
+
+          Group #Groups {
+            LayoutMode: Top;
+          }
+        }
+
+        // A collection's members.
+        Group #MembersBox {
+          Visible: false;
+          LayoutMode: Top;
+          Anchor: (Height: 210, Bottom: 8);
+
+          Label #MembersTitle {
+            Text: "";
+            Anchor: (Height: 22, Bottom: 4);
+            Style: (FontSize: 14, RenderBold: true, TextColor: #c9e3ff, VerticalAlignment: Center);
+          }
+
+          Group {
+            FlexWeight: 1;
+            LayoutMode: TopScrolling;
+            ScrollbarStyle: $C.@DefaultScrollbarStyle;
+
+            Group #Members {
+              LayoutMode: Top;
+            }
+          }
+        }
+
+        Group #Lines {
+          FlexWeight: 1;
+          LayoutMode: TopScrolling;
+          ScrollbarStyle: $C.@DefaultScrollbarStyle;
+          Padding: (Right: 8);
+        }
+      }
+    }
+  }
+}
+
+$C.@BackButton {}

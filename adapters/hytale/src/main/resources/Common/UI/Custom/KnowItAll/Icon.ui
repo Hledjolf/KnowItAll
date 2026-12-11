@@ -1,0 +1,50 @@
+// One mini-icon: a button, so a click selects it, with the item drawn inside (as vanilla's ItemRepairElement). The
+// client's ItemGrid can't be used here: it never tells a page which slot was clicked (playtest, 2026-12-02).
+// What's drawn on the button lets the mouse through, so the button gets the hover, the tooltip and the click.
+$C = "../Common.ui";
+
+Group {
+  Anchor: (Width: 38, Height: 38, Right: 2, Bottom: 2);
+  Background: "../Common/BlockSelectorSlotBackground.png";
+
+  // The selected one.
+  Group #Selected {
+    Anchor: (Full: 0);
+    Background: #e0a030(0.45);
+    Visible: false;
+  }
+
+  Button #Button {
+    Anchor: (Full: 0);
+    LayoutMode: Full;
+    TextTooltipStyle: $C.@DefaultTextTooltipStyle;
+    Style: (
+      Hovered: (Background: #ffffff(0.18)),
+      Pressed: (Background: #ffffff(0.3)),
+      Sounds: $C.@ButtonSounds,
+    );
+
+    ItemIcon #Icon {
+      Anchor: (Full: 3);
+      HitTestVisible: false;
+      Visible: false;
+    }
+
+    // ??? for what isn't identified, or a first letter for what has no icon.
+    Label #Letter {
+      Anchor: (Full: 0);
+      HitTestVisible: false;
+      Visible: false;
+      Text: "";
+      Style: (FontSize: 18, RenderBold: true, TextColor: #b4c8c9, HorizontalAlignment: Center, VerticalAlignment: Center);
+    }
+
+    // Known of, but not collected.
+    Group #Dim {
+      Anchor: (Full: 0);
+      Background: #202830(0.6);
+      HitTestVisible: false;
+      Visible: false;
+    }
+  }
+}

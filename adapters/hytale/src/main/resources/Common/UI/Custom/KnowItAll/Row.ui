@@ -1,0 +1,19 @@
+// One entry on the left: a creature, a place, a people, a collection, a rumour. The selected one is disabled.
+// A plain Button with a Label inside (as CommandDeck's ListRow and vanilla's SubcommandCard), so long names wrap.
+$C = "../Common.ui";
+
+Group {
+  LayoutMode: Top;
+  Anchor: (Bottom: 3);
+
+  Button #Button {
+    LayoutMode: Top;
+    Padding: (Horizontal: 14, Vertical: 6);
+    Style: (...$C.@SecondaryButtonStyle);
+
+    Label #Label {
+      Text: "";
+      Style: (...$C.@SmallSecondaryButtonLabelStyle, Wrap: true, ShrinkTextToFit: false, RenderUppercase: false);
+    }
+  }
+}

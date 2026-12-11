@@ -1,0 +1,9 @@
+{
+  "Group": "YourName",
+  "Name": "Herbalist",
+  "Version": "1.0.0",
+  "Description": "A herbalist's papers: what people call the flowers, a rhyme, a tall tale, and a plant nobody will name.",
+  "Authors": [ { "Name": "Your Name" } ],
+  "IncludesAssetPack": true,
+  "ServerVersion": "*"
+}

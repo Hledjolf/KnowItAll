@@ -1,0 +1,14 @@
+{
+  "Group": "Hledjolf",
+  "Name": "KnowItAll",
+  "Version": "${version}",
+  "Description": "Each player's own knowledge of the world: what they've seen, learned and been told, with true and believed values, for collections, bestiaries and quests.",
+  "Authors": [
+    { "Name": "Hledjolf" }
+  ],
+  "Main": "hledjolf.knowitall.hytale.KnowItAllPlugin",
+  "ServerVersion": "*",
+  "IncludesAssetPack": true,
+  "Dependencies": { "Hledjolf:CommandDeck": "${commanddeck}" },
+  "OptionalDependencies": { "Hledjolf:CustomAffordances": "*", "Hledjolf:Proscenium": "*", "ModSettingsManager:ModSettingsManager": ">=1.1.0" }
+}

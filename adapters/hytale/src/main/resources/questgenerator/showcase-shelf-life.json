@@ -1,0 +1,135 @@
+{
+  "format": "questgenerator.quests",
+  "format_version": "1.1",
+  "kind": "quest",
+  "id": "showcase-shelf-life",
+  "type": "side",
+  "title": "knowitall.quest.shelf.title",
+  "summary": "knowitall.quest.shelf.summary",
+  "zone": 1,
+  "band": "errand",
+  "showcase": {
+    "kind": "integration",
+    "with": [
+      "Hledjolf:CustomAffordances"
+    ]
+  },
+  "scope": {
+    "progress": "personal"
+  },
+  "availability": {
+    "start": "offer",
+    "repeat": "once"
+  },
+  "steps": [
+    {
+      "id": "browse",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "subject": "book:Hledjolf:KnowItAll/showcase_shelf_page",
+            "action": "found",
+            "within": 60
+          },
+          "show": "knowitall.quest.shelf.browse.show",
+          "hint": "knowitall.quest.shelf.browse.hint"
+        }
+      ]
+    },
+    {
+      "id": "take",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "subject": "book:Hledjolf:KnowItAll/showcase_shelf_page",
+            "action": "taken",
+            "within": 600
+          },
+          "show": "knowitall.quest.shelf.take.show",
+          "hint": "knowitall.quest.shelf.take.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "browse",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "read",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "subject": "book:Hledjolf:KnowItAll/showcase_shelf_page",
+            "action": "read",
+            "within": 600
+          },
+          "show": "knowitall.quest.shelf.read.show",
+          "hint": "knowitall.quest.shelf.read.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "take",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "look",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "subject": "creature:Bear_Grizzly",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.shelf.look.show",
+          "hint": "knowitall.quest.shelf.look.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "read",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "shelve",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "subject": "book:Hledjolf:KnowItAll/showcase_shelf_page",
+            "action": "shelved",
+            "within": 600
+          },
+          "show": "knowitall.quest.shelf.shelve.show",
+          "hint": "knowitall.quest.shelf.shelve.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "look",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "done",
+      "requires": {
+        "type": "step",
+        "step": "shelve",
+        "is": "complete"
+      },
+      "terminal": "complete",
+      "journal": "knowitall.quest.shelf.done"
+    }
+  ]
+}

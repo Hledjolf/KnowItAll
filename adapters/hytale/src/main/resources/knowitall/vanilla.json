@@ -1,0 +1,42 @@
+{
+  "format": "knowitall.sidecar",
+  "format_version": "1.1",
+  "mod": "Hledjolf:KnowItAll",
+  "subjects": [
+    {
+      "id": "common_trork",
+      "kind": "people",
+      "names": "knowitall.people.common_trork"
+    },
+    {
+      "id": "common_goblin",
+      "kind": "people",
+      "names": "knowitall.people.common_goblin"
+    },
+    {
+      "id": "common_kweebec",
+      "kind": "people",
+      "names": "knowitall.people.common_kweebec"
+    },
+    {
+      "id": "common_feran",
+      "kind": "people",
+      "names": "knowitall.people.common_feran"
+    },
+    {
+      "id": "common_outlander",
+      "kind": "people",
+      "names": "knowitall.people.common_outlander"
+    },
+    {
+      "id": "common_scarak",
+      "kind": "people",
+      "names": "knowitall.people.common_scarak"
+    },
+    {
+      "id": "common_human",
+      "kind": "people",
+      "names": "knowitall.people.common_human"
+    }
+  ]
+}

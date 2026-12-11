@@ -1,0 +1,229 @@
+{
+  "format": 1,
+  "plugin": "Hledjolf:KnowItAll",
+  "title": "KnowItAll",
+  "config": "config.json",
+  "sections": [
+    {
+      "id": "learning",
+      "label": "Learning",
+      "description": "How players learn lines, songs and what the game already knows.",
+      "access": "everyone",
+      "edit": "operator"
+    },
+    {
+      "id": "songs",
+      "label": "Songs",
+      "description": "Singing and reciting.",
+      "access": "everyone",
+      "edit": "operator"
+    },
+    {
+      "id": "notices",
+      "label": "Notices",
+      "description": "What players are told as they learn.",
+      "access": "operator",
+      "edit": "operator"
+    },
+    {
+      "id": "seeing",
+      "label": "What players see",
+      "description": "What Field Notes shows players, and what they may change in it.",
+      "access": "operator",
+      "edit": "operator"
+    },
+    {
+      "id": "operators",
+      "label": "Operators",
+      "description": "What operators see. Forgetting is always written to the player's history.",
+      "access": "operator",
+      "edit": "operator"
+    }
+  ],
+  "keys": {
+    "Learning.HearingsToLearn": {
+      "label": "Hearings to learn a line",
+      "description": "How often a line must be heard before it's known. 1 makes songs easy. Until it's set here, each mod's own number applies (usually 2).",
+      "section": "learning",
+      "type": "int",
+      "min": 1,
+      "max": 5,
+      "step": 1,
+      "default": 2,
+      "restart": false
+    },
+    "Learning.FirstWordsAfter": {
+      "label": "Words shown after one hearing",
+      "description": "How many first words of a line a player sees once they've heard it once. 0 shows nothing until it's learned. Until it's set here, each mod's own number applies.",
+      "section": "learning",
+      "type": "int",
+      "min": 0,
+      "max": 6,
+      "step": 1,
+      "default": 3,
+      "restart": false
+    },
+    "Learning.TrustedBooksTeachAtOnce": {
+      "label": "Trusted books teach at once",
+      "description": "Off: reading a trusted book counts as one hearing of each line. Until it's set here, each mod's own choice applies (usually on).",
+      "section": "learning",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Learning.TypoAllowance": {
+      "label": "Typos allowed when a player types a line they know in chat",
+      "description": "Typing a line you know recites it to the players near you. Short lines allow fewer typos: none under 8 letters, one more for every 12.",
+      "section": "learning",
+      "type": "int",
+      "min": 0,
+      "max": 5,
+      "step": 1,
+      "default": 2,
+      "restart": false
+    },
+    "Learning.ImportNativeKnowledge": {
+      "label": "Count what the game already knows",
+      "description": "Memories, discovered regions, learned recipes and reputation, copied into Field Notes as players play.",
+      "section": "learning",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Songs.HearingRadius": {
+      "label": "How far a song carries (blocks)",
+      "description": "Who hears a recital or a line sung in chat, /fieldnotes sing included.",
+      "section": "songs",
+      "type": "int",
+      "min": 8,
+      "max": 64,
+      "step": 4,
+      "default": 24,
+      "restart": false
+    },
+    "Songs.SecondsPerLine": {
+      "label": "Seconds between sung lines",
+      "section": "songs",
+      "type": "float",
+      "min": 1.0,
+      "max": 10.0,
+      "step": 0.5,
+      "default": 3.0,
+      "restart": false
+    },
+    "Songs.ChatLines": {
+      "label": "Show sung lines in chat",
+      "description": "everyone: everyone in range sees each line; singer: only the singer; off: nobody.",
+      "section": "songs",
+      "type": "enum",
+      "options": [
+        "everyone",
+        "singer",
+        "off"
+      ],
+      "default": "everyone",
+      "restart": false
+    },
+    "Notices.Toasts": {
+      "label": "Notices of new entries",
+      "description": "Each player can still turn theirs off with /fn notices off.",
+      "section": "notices",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Notices.SecondsBetween": {
+      "label": "Seconds between notices",
+      "section": "notices",
+      "type": "int",
+      "min": 2,
+      "max": 60,
+      "step": 1,
+      "default": 8,
+      "restart": false
+    },
+    "Notices.Recognition": {
+      "label": "Banners for completed collections",
+      "description": "Off also stops their sounds and commands. Field Notes still marks a collection complete.",
+      "section": "notices",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Notices.RecognitionCommands": {
+      "label": "Let collections run commands when completed",
+      "description": "Commands other mods' collections run when a player completes them. Off for servers that don't want that.",
+      "section": "notices",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Seeing.UnknownMembers": {
+      "label": "Show unknown members of a revealed collection as ???",
+      "description": "Off: only the members a player knows show, with the count.",
+      "section": "seeing",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Seeing.CountsOnInspect": {
+      "label": "Show counts on Inspect",
+      "description": "Off: what drops is told in words only.",
+      "section": "seeing",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Seeing.OwnNames": {
+      "label": "Players may name places",
+      "description": "The Rename box in Field Notes, and /fieldnotes name.",
+      "section": "seeing",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Seeing.OwnNameLength": {
+      "label": "Longest own name",
+      "section": "seeing",
+      "type": "int",
+      "min": 8,
+      "max": 64,
+      "step": 1,
+      "default": 32,
+      "restart": false
+    },
+    "Seeing.MapMarkers": {
+      "label": "Players may put places on their map",
+      "description": "The Show on map button in Field Notes.",
+      "section": "seeing",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Seeing.EasyMode": {
+      "label": "Easy mode: every collection's size shows from the start",
+      "description": "\"Trork loot: 0 of 12\" from the first, instead of the collection staying hidden until it's found. For new or casual servers.",
+      "section": "seeing",
+      "type": "bool",
+      "default": false,
+      "restart": false
+    },
+    "Operators.TruthLine": {
+      "label": "Show \"For operators\" lines on pages",
+      "description": "What's true of a thing, under what the player believes.",
+      "section": "operators",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
+    "Operators.ForgetNeedsConfirm": {
+      "label": "Ask before forgetting",
+      "description": "The Operators tab asks \"Forget it for them? This can't be undone.\" first.",
+      "section": "operators",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    }
+  }
+}
+

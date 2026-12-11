@@ -1,0 +1,123 @@
+# KnowItAll (en-US). Keys are knowitall.<key>.
+items.book.name = Book
+items.scroll.name = Scroll
+items.sheet.name = Sheet of paper
+items.book.description = Right-click to read it. What it says goes into your Field Notes.
+books.blank = The pages are blank.
+books.not_here = You can't make out the words here.
+recognition.complete = {set} complete
+recognition.notes = Field Notes
+
+# The common peoples (knowitall/vanilla.json).
+people.common_trork = Common Trork
+people.common_goblin = Common Goblin
+people.common_kweebec = Common Kweebec
+people.common_feran = Common Feran
+people.common_outlander = Common Outlander
+people.common_scarak = Common Scarak
+people.common_human = Common Human
+set.trork_loot = Trork loot
+set.goblin_loot = Goblin loot
+set.kweebec_loot = Kweebec loot
+set.feran_loot = Feran loot
+set.outlander_loot = Outlander loot
+set.scarak_loot = Scarak loot
+
+# The showcase quest "Field Notes", and its song (traditional, 1852, public domain).
+quest.notes.title = Field Notes
+quest.notes.summary = Everything you do teaches you something. Keep notes.
+quest.notes.woods.show = Chop down a tree
+quest.notes.woods.hint = Any tree will do: break its trunk. Type /fn to see what you wrote.
+quest.notes.woods2.show = Chop a different kind of tree
+quest.notes.woods2.hint = Each land has its usual trees, and your notes now keep them as a collection: look under Collections. Find a second kind of trunk and break it.
+quest.notes.pick.show = Pick a flower with F
+quest.notes.pick.hint = Look at a flower and press F: you get the flower itself.
+quest.notes.cut.show = Cut a flower down
+quest.notes.cut.hint = Hit a flower instead of picking it: you get its petals. Your notes keep the two apart.
+quest.notes.chest.show = Open a chest you haven't opened before
+quest.notes.chest.hint = Ruins, camps and villages have them. One you placed yourself doesn't count.
+quest.notes.enemy.show = Defeat a creature
+quest.notes.enemy.hint = Any creature, wild or hostile. From the fight, your notes guess its health.
+quest.notes.place.show = Find a region you've never visited
+quest.notes.place.hint = Keep walking until the game names somewhere new.
+quest.notes.scrap.show = Read the scrap of paper
+quest.notes.scrap.hint = It dropped at your feet when you took this on. Hold it and right-click.
+quest.notes.look.show = Look up your tree in Field Notes
+quest.notes.look.hint = Type /fn, open Materials, and click the trunk you chopped.
+quest.notes.done = You have the knack of it. What you don't know yet shows as ???.
+
+# The integration showcase quest "Shelf Life", with CustomAffordances' shelves.
+quest.shelf.title = Shelf Life
+quest.shelf.summary = Somebody left a page on a shelf. Find it, learn from it, and put it back for the next reader.
+quest.shelf.browse.show = Browse a bookshelf
+quest.shelf.browse.hint = Stand at a bookshelf and hold F until it answers. Houses, libraries and ruins have them, and any one will do. Put away any book or paper you're holding first, or F shelves that instead.
+quest.shelf.take.show = Take the loose page off the shelf
+quest.shelf.take.hint = It's on the shelf you browsed last. Hold Alt and press F there, with no book or paper in your hand. Or hold F at any shelf once more, and the page comes to hand.
+quest.shelf.read.show = Read the page
+quest.shelf.read.hint = Hold it and right-click. Reading doesn't use it up. Lost it? Browse a bookshelf.
+quest.shelf.look.show = Look up the grizzly bear in Field Notes
+quest.shelf.look.hint = Type /fn, open Creatures, and click the bear. What the page said is there, though you may never have met one.
+quest.shelf.shelve.show = Put the page back on a shelf
+quest.shelf.shelve.hint = Hold the page, and hold F at any bookshelf. Not carrying it? Browse a shelf, and it comes to hand.
+quest.shelf.done = Back where it belongs. The next time you look, somebody else has borrowed it.
+shelf.spotted = Between two books: "{page}". To take it, hold Alt and press F, or hold F once more.
+shelf.other = That went on the shelf, and you didn't get to look. Hold Alt and press F to take it back. To look, hold F with no book or paper in your hand.
+shelf.handed = "{page}" slips out from between the books, and you catch it.
+shelf.unread = You haven't read "{page}" yet, so you hang on to it. Hold it and right-click.
+songs.tune = You've picked up the tune of "{tune}". It's in your Field Notes.
+# The integration showcase quest "Somewhere to Be", with Proscenium's places. {place} is "a Kweebec camp".
+quest.places.title = Somewhere to Be
+quest.places.summary = Every village, camp and ruin you walk into goes into your notes. Find one, read up on it, put it on your map, and call it what you like.
+quest.places.find.show = Walk into a building, a camp or a ruin
+quest.places.find.hint = Villages, camps and ruins all count, and so do ones you know. Already in one? Walk out, and back in.
+quest.places.look.show = Look it up in Field Notes
+quest.places.look.hint = Type /fn, open Places, and click the region you're in: the place is under it. Click that.
+quest.places.mark.show = Put it on your map
+quest.places.mark.hint = Its page in Field Notes has a button, "Show on map". Already on your map? Press "Hide from map", then "Show on map" again.
+quest.places.name.show = Give it a name of your own
+quest.places.name.hint = On its page in Field Notes, type a name in the box beside "Rename" and press it. Only you see that name. "Its own name" takes it away again.
+quest.places.done = It's on your map now, under a name of your own. You can always find your way back.
+places.near = You've heard of {place}, about {blocks} blocks to the {way}. Until you've been there, it's under Rumours in your Field Notes.
+places.again = The nearest place you know is {place}, about {blocks} blocks to the {way}. Walking in again counts.
+places.none = You've heard of no building near here, so keep your eyes open: villages, camps and ruins all count.
+places.way.north = north
+places.way.north_east = north-east
+places.way.east = east
+places.way.south_east = south-east
+places.way.south = south
+places.way.south_west = south-west
+places.way.west = west
+places.way.north_west = north-west
+
+showcase.shelf.page = Loose page: On Bears
+showcase.shelf.page_text = "If a grizzly stands up, it has seen you. If it runs, it isn't running away. There's a good heavy hide on every one, and meat for days. I now buy both at the market."
+showcase.woods = Trees
+showcase.plants = Flowers
+showcase.places = Places
+showcase.row.name = Row, Row, Row Your Boat
+showcase.row.verse = First verse
+showcase.row.tune = Row, Row, Row Your Boat
+showcase.row.credit = Traditional, 1852
+showcase.row.l1 = Row, row, row your boat,
+showcase.row.l2 = Gently down the stream.
+showcase.row.l3 = Merrily, merrily, merrily, merrily,
+showcase.row.l4 = Life is but a dream.
+showcase.row.scrap = Torn scrap of a song
+showcase.row.scrap_text = "Row, row, row your boat," it says. The rest is torn away. Someone must know how it goes.
+showcase.row.sheet = Song sheet: Row, Row, Row Your Boat
+
+# What browsing, examining and paying respects can teach (CustomAffordances). {thing} is filled in.
+recover.this = Now you know it: {thing}. It's in your Field Notes.
+recover.region = You learn the name of this place: {thing}.
+recover.book = You find something worth reading: {thing}.
+recover.line = You make out the words: "{thing}"
+
+# The woods of each zone (hledjolf/knowitall/hytale/woods.json). Written by tools/census.py: don't edit by hand.
+set.zone1 = Emerald Wilds
+set.woods_zone1 = Woods of Emerald Wilds
+set.zone2 = Howling Sands
+set.woods_zone2 = Woods of Howling Sands
+set.zone3 = Whisperfrost Frontiers
+set.woods_zone3 = Woods of Whisperfrost Frontiers
+set.zone4 = Devastated Lands
+set.woods_zone4 = Woods of Devastated Lands

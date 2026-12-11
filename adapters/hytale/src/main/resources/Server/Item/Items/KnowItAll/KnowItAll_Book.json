@@ -1,0 +1,38 @@
+{
+  "TranslationProperties": {
+    "Name": "knowitall.items.book.name",
+    "Description": "knowitall.items.book.description"
+  },
+  "Categories": [
+    "Items.Recipes"
+  ],
+  "Icon": "Icons/ItemsGenerated/Recipe_Book_Magic_Air.png",
+  "IconProperties": {
+    "Scale": 0.695,
+    "Translation": [
+      0.7,
+      -4.1
+    ],
+    "Rotation": [
+      22.5,
+      45,
+      22.5
+    ]
+  },
+  "Quality": "Common",
+  "Model": "Blocks/Dungeons/Book.blockymodel",
+  "Texture": "Blocks/Dungeons/Book_Brown.png",
+  "PlayerAnimationsId": "Item",
+  "MaxStack": 1,
+  "Interactions": {
+    "Secondary": {
+      "RequireNewClick": true,
+      "Interactions": [
+        {
+          "Type": "KnowItAll_Read_Book"
+        }
+      ]
+    }
+  },
+  "ItemSoundSetId": "ISS_Weapons_Books"
+}

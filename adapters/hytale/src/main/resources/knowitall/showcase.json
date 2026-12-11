@@ -1,0 +1,182 @@
+{
+  "format": "knowitall.sidecar",
+  "format_version": "1.1",
+  "mod": "Hledjolf:KnowItAll",
+  "learning": {
+    "lore": {
+      "hearingsToLearn": 2,
+      "partialAfterFirstHearing": "firstWords:2",
+      "trustedTextLearnsAtOnce": true
+    },
+    "tune": {
+      "learnBy": "hear-whole-verse"
+    }
+  },
+  "subjects": [
+    {
+      "id": "showcase_row_l1",
+      "kind": "lore",
+      "names": "knowitall.showcase.row.l1",
+      "facts": {
+        "text": "knowitall.showcase.row.l1"
+      }
+    },
+    {
+      "id": "showcase_row_l2",
+      "kind": "lore",
+      "names": "knowitall.showcase.row.l2",
+      "facts": {
+        "text": "knowitall.showcase.row.l2"
+      }
+    },
+    {
+      "id": "showcase_row_l3",
+      "kind": "lore",
+      "names": "knowitall.showcase.row.l3",
+      "facts": {
+        "text": "knowitall.showcase.row.l3"
+      }
+    },
+    {
+      "id": "showcase_row_l4",
+      "kind": "lore",
+      "names": "knowitall.showcase.row.l4",
+      "facts": {
+        "text": "knowitall.showcase.row.l4"
+      }
+    },
+    {
+      "id": "showcase_row_tune",
+      "kind": "tune",
+      "names": "knowitall.showcase.row.tune",
+      "display": "journal"
+    }
+  ],
+  "sets": [
+    {
+      "id": "showcase_woods",
+      "names": "knowitall.showcase.woods",
+      "display": "implicit",
+      "membersFrom": {
+        "kind": "block",
+        "match": "Wood_*_Trunk"
+      },
+      "collectedBy": "see"
+    },
+    {
+      "id": "showcase_plants",
+      "names": "knowitall.showcase.plants",
+      "display": "implicit",
+      "membersFrom": {
+        "kind": "block",
+        "match": "Plant_Flower_*"
+      },
+      "collectedBy": "see"
+    },
+    {
+      "id": "showcase_places",
+      "names": "knowitall.showcase.places",
+      "display": "implicit",
+      "membersFrom": {
+        "kind": "place",
+        "match": "Hledjolf:Proscenium/*"
+      },
+      "collectedBy": "visit"
+    },
+    {
+      "id": "showcase_row_verse",
+      "names": "knowitall.showcase.row.verse",
+      "kind": "verse",
+      "members": [
+        "lore:showcase_row_l1",
+        "lore:showcase_row_l2",
+        "lore:showcase_row_l3",
+        "lore:showcase_row_l4"
+      ],
+      "order": [
+        "lore:showcase_row_l1",
+        "lore:showcase_row_l2",
+        "lore:showcase_row_l3",
+        "lore:showcase_row_l4"
+      ],
+      "collectedBy": "learn",
+      "revealMembersAsUnknown": true
+    },
+    {
+      "id": "showcase_row_your_boat",
+      "names": "knowitall.showcase.row.name",
+      "credit": "knowitall.showcase.row.credit",
+      "members": [
+        "set:showcase_row_verse",
+        "tune:showcase_row_tune"
+      ],
+      "collectedBy": "complete",
+      "progress": "deep",
+      "revealMembersAsUnknown": true,
+      "reveal": {
+        "type": "any",
+        "of": [
+          {
+            "type": "knowitall.collection",
+            "set": "set:showcase_row_your_boat",
+            "minCollected": 1
+          },
+          {
+            "type": "knowitall.knows",
+            "subject": "set:showcase_row_your_boat"
+          }
+        ]
+      }
+    }
+  ],
+  "books": [
+    {
+      "id": "showcase_row_scrap",
+      "names": "knowitall.showcase.row.scrap",
+      "look": "sheet",
+      "item": "KnowItAll_Row_Scrap",
+      "text": "knowitall.showcase.row.scrap_text",
+      "trust": "trusted",
+      "teaches": [
+        {
+          "subject": "lore:showcase_row_l1",
+          "fact": "known",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "showcase_row_sheet",
+      "names": "knowitall.showcase.row.sheet",
+      "look": "sheet",
+      "trust": "trusted",
+      "teaches": [
+        {
+          "subject": "lore:showcase_row_l1",
+          "fact": "known",
+          "value": true
+        },
+        {
+          "subject": "lore:showcase_row_l2",
+          "fact": "known",
+          "value": true
+        },
+        {
+          "subject": "lore:showcase_row_l3",
+          "fact": "known",
+          "value": true
+        },
+        {
+          "subject": "lore:showcase_row_l4",
+          "fact": "known",
+          "value": true
+        },
+        {
+          "subject": "tune:showcase_row_tune",
+          "fact": "known",
+          "value": true
+        }
+      ]
+    }
+  ]
+}

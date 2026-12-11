@@ -1,0 +1,8 @@
+// One line of an entry's page: a fact, what it gives, where it comes from. It grows with its text.
+$C = "../Common.ui";
+
+Label {
+  Text: "";
+  Anchor: (Bottom: 6);
+  Style: (FontSize: 15, TextColor: #ffffff(0.88), Wrap: true);
+}

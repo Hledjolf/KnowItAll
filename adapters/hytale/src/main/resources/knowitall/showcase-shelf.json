@@ -1,0 +1,35 @@
+{
+  "format": "knowitall.sidecar",
+  "format_version": "1.1",
+  "mod": "Hledjolf:KnowItAll",
+  "books": [
+    {
+      "id": "showcase_shelf_page",
+      "names": "knowitall.showcase.shelf.page",
+      "look": "sheet",
+      "text": "knowitall.showcase.shelf.page_text",
+      "trust": "trusted",
+      "teaches": [
+        {
+          "subject": "creature:Bear_Grizzly",
+          "fact": "hostile",
+          "value": true
+        }
+      ],
+      "odds": [
+        {
+          "subject": "creature:Bear_Grizzly",
+          "action": "kill",
+          "item": "Ingredient_Hide_Heavy",
+          "odds": 1
+        },
+        {
+          "subject": "creature:Bear_Grizzly",
+          "action": "kill",
+          "item": "Food_Wildmeat_Raw",
+          "odds": 1
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "format": "knowitall.sidecar",
+  "format_version": "1.1",
+  "mod": "YourName:MeadowNotes",
+  "sets": [
+    {
+      "id": "flowers",
+      "names": "meadownotes.flowers",
+      "membersFrom": { "kind": "block", "match": "Plant_Flower_Common_*" },
+      "collectedBy": "see",
+      "reveal": { "type": "knowitall.collection", "set": "set:flowers", "minCollected": 1 }
+    }
+  ]
+}

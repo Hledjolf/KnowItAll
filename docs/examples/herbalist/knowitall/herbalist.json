@@ -1,0 +1,86 @@
+{
+  "format": "knowitall.sidecar",
+  "format_version": "1.1",
+  "mod": "YourName:Herbalist",
+
+  "facts": [
+    { "key": "folk_name", "type": "key" }
+  ],
+
+  "learning": {
+    "lore": { "hearingsToLearn": 2, "partialAfterFirstHearing": "firstWords:3", "trustedTextLearnsAtOnce": true }
+  },
+
+  "subjects": [
+    { "id": "hedge_folk", "kind": "people", "names": "herbalist.hedge_folk" },
+
+    { "id": "rhyme_1", "kind": "lore", "names": "herbalist.rhyme.1", "facts": { "text": "herbalist.rhyme.1" } },
+    { "id": "rhyme_2", "kind": "lore", "names": "herbalist.rhyme.2", "facts": { "text": "herbalist.rhyme.2" } },
+
+    { "subject": "block:Plant_Flower_Common_Red", "facts": { "folk_name": "herbalist.folk.red" } },
+    { "subject": "block:Plant_Flower_Common_Blue", "facts": { "folk_name": "herbalist.folk.blue" } }
+  ],
+
+  "sets": [
+    {
+      "id": "rhyme",
+      "kind": "verse",
+      "names": "herbalist.rhyme",
+      "members": [ "lore:rhyme_1", "lore:rhyme_2" ],
+      "order": [ "lore:rhyme_1", "lore:rhyme_2" ],
+      "collectedBy": "learn",
+      "reveal": { "type": "any", "of": [
+        { "type": "knowitall.knows", "subject": "lore:rhyme_1" },
+        { "type": "knowitall.knows", "subject": "lore:rhyme_2" }
+      ] },
+      "revealMembersAsUnknown": true
+    },
+    {
+      "id": "satchel",
+      "names": "herbalist.satchel",
+      "members": [ "item:Plant_Petals_Red", "item:Plant_Petals_Blue", "item:Plant_Petals_White" ],
+      "collectedBy": "pickup",
+      "reveal": { "type": "knowitall.read", "book": "book:page_of_flowers" },
+      "revealTotal": { "type": "knowitall.collection", "set": "set:satchel", "minCollected": 2 },
+      "onComplete": {
+        "teaches": [ { "subject": "people:hedge_folk", "fact": "exists", "value": true } ],
+        "recognition": { "line": "herbalist.satchel.done", "banner": "chat" }
+      }
+    }
+  ],
+
+  "books": [
+    {
+      "id": "page_of_flowers",
+      "names": "herbalist.page",
+      "look": "sheet",
+      "text": "herbalist.page.text",
+      "trust": "trusted",
+      "tags": [ "topic:local_history" ],
+      "teaches": [
+        { "subject": "block:Plant_Flower_Common_Red", "fact": "folk_name", "value": "herbalist.folk.red" },
+        { "subject": "lore:rhyme_1", "fact": "known", "value": true }
+      ],
+      "odds": [
+        { "subject": "block:Plant_Flower_Common_Red", "action": "soft", "item": "Plant_Petals_Red", "odds": 1 }
+      ]
+    },
+    {
+      "id": "tall_tale",
+      "names": "herbalist.tale",
+      "look": "scroll",
+      "text": "herbalist.tale.text",
+      "trust": "untrusted",
+      "teaches": [
+        { "subject": "creature:Sheep", "fact": "hostile", "value": true }
+      ]
+    }
+  ],
+
+  "unknowns": [
+    {
+      "when": { "readBook": "book:page_of_flowers" },
+      "creates": [ { "unknown": "block:Plant_Flower_Hemlock", "hint": "herbalist.hint.hemlock" } ]
+    }
+  ]
+}

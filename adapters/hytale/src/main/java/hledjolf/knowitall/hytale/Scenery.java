@@ -1,0 +1,300 @@
+package hledjolf.knowitall.hytale;
+
+import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.universe.PlayerRef;
+import com.hypixel.hytale.server.core.universe.Universe;
+import com.hypixel.hytale.server.core.universe.world.World;
+import hledjolf.events.api.EventView;
+import hledjolf.events.api.Events;
+import hledjolf.events.api.Subscription;
+import hledjolf.knowitall.api.Source;
+import hledjolf.proscenium.api.Details;
+import hledjolf.proscenium.api.LocaleInfo;
+import hledjolf.proscenium.api.MarkInfo;
+import hledjolf.proscenium.api.NameInfo;
+import hledjolf.proscenium.api.Near;
+import hledjolf.proscenium.api.Pos;
+import hledjolf.proscenium.api.Proscenium;
+import hledjolf.proscenium.api.SiteInfo;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiConsumer;
+import java.util.function.Predicate;
+import knowitall.engine.Places;
+import knowitall.id.SubjectRef;
+import knowitall.json.Json;
+import knowitall.json.Obj;
+
+/**
+ * Proscenium's places, when it's installed (CONTRACT.md §12.4): the only class that names it. It listens to
+ * {@code proscenium.*} on CommandDeck's bus for who walks in and out and what changes, asks Proscenium what a place is, and
+ * hands that to the core's {@link Places}. What players then know is core.
+ * <p>The bus gives a subscriber 2 ms, so everything waits for the world's next turn.
+ */
+final class Scenery {
+    private final KnowItAllPlugin plugin;
+    /** Who is inside which building, by its id. */
+    private final Map<String, Set<String>> inside = new ConcurrentHashMap<>();
+
+    private Scenery(KnowItAllPlugin plugin) {
+        this.plugin = plugin;
+    }
+
+    /** Starts listening. Null when Proscenium isn't running; a {@link LinkageError} when it isn't installed. */
+    static Scenery start(KnowItAllPlugin plugin) {
+        Proscenium p = Proscenium.lookup();
+        Events bus = p == null ? null : Events.lookup();
+        if (bus == null) return null;
+        Scenery s = new Scenery(plugin);
+        s.quests = plugin.installed("Hledjolf:QuestGenerator");
+        Subscription sub = bus.subscribe(ConditionsBridge.OWNER, "proscenium.*", null, e -> {
+            try {
+                s.heard(e);
+            } catch (RuntimeException | LinkageError x) {
+                plugin.drops().warnOnce("an event of Proscenium's couldn't be used: " + x);
+            }
+        });
+        if (!sub.ok()) plugin.warn("not listening to Proscenium: " + sub.code() + " " + sub.message());
+        else plugin.info("Proscenium " + p.apiVersion() + ": its places go into Field Notes");
+        return s;
+    }
+
+    private void heard(EventView e) {
+        Map<String, Object> m = Obj.map(Json.parse(e.payloadJson()));
+        if (m == null) return;
+        String player = Obj.str(m, "player");
+        String locale = Obj.str(m, "locale");
+        String place = Obj.str(m, "place");
+        switch (e.type()) {
+            case "proscenium.enter":
+                if (player == null || locale == null) return;
+                inside.computeIfAbsent(locale, x -> ConcurrentHashMap.newKeySet()).add(player);
+                see(player, locale, true);
+                return;
+            case "proscenium.leave": {
+                Set<String> in = locale == null ? null : inside.get(locale);
+                if (in != null && player != null) in.remove(player);
+                return;
+            }
+            case "proscenium.marks_changed":
+                changed(locale);
+                return;
+            case "proscenium.state":
+            case "proscenium.named":
+                changed(place);
+                return;
+            case "proscenium.removed":
+                if (place == null) return;
+                inside.remove(place);
+                everywhere(wk -> wk.places.gone(place));
+                return;
+            default:
+        }
+    }
+
+    /** A player sees a building as it is now: they've just come in, or are there when it changes. */
+    private void see(String player, String locale, boolean cameIn) {
+        World w = KnowItAllPlugin.worldOf(player);
+        if (w != null) w.execute(() -> seen(w, player, locale, cameIn));
+    }
+
+    /** On the world's thread. */
+    void seen(World w, String player, String locale, boolean cameIn) {
+        WorldKnowledge wk = plugin.of(w, player);
+        Places.Place p = wk == null ? null : read(locale);
+        if (p == null) return;
+        List<String> groupings = groupings(locale);
+        synchronized (plugin.core) {
+            // A grouping an older build made a place of leaves the notes, as what's gone from the game does.
+            for (String g : groupings) wk.places.ungroup(g);
+            if (cameIn) wk.places.entered(player, p);
+            else wk.places.seen(player, p);
+        }
+    }
+
+    /** The sites a building is in that are only groupings (Proscenium's tag): none of them is a place. */
+    static List<String> groupings(String locale) {
+        Proscenium api = Proscenium.lookup();
+        Details d = api == null ? null : api.describe(locale);
+        if (d == null || d.sites() == null) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String s : d.sites()) {
+            SiteInfo site = api.site(s);
+            if (site != null && grouping(site)) out.add(s);
+        }
+        return out;
+    }
+
+    // ---- "Somewhere to Be" --------------------------------------------------------------------------------------
+
+    static final String QUEST = "Hledjolf:KnowItAll/showcase-somewhere-to-be";
+    private static final String LOOKING = "{\"type\":\"questgenerator.step\",\"quest\":\"" + QUEST + "\",\"step\":\"find\",\"is\":\"active\"}";
+    /** How far the quest looks for a place to name, in blocks. */
+    private static final int AROUND = 1500;
+    /** Who has been told of a place for their quest's first step, until it's over. */
+    private final Set<String> told = ConcurrentHashMap.newKeySet();
+    private boolean quests;
+    /** Replaced by the self-test: a headless server has nobody on a quest. */
+    Predicate<String> looking = p -> "TRUE".equals(ConditionsBridge.evaluate(p, LOOKING));
+    BiConsumer<String, Message> say = (player, line) -> {
+        PlayerRef p = Universe.get().getPlayer(UUID.fromString(player));
+        if (p != null) p.sendMessage(line);
+    };
+
+    /**
+     * Asked for each player every two seconds, on their world's thread: one who has just taken on "Somewhere to Be" is told
+     * which way the nearest place lies that they haven't been to, and it goes into their notes as hearsay: a ???, with what
+     * it is. QuestGenerator announces no quest's start, so its step is asked after.
+     */
+    void guide(World w, String player, double x, double y, double z) {
+        if (!quests) return;
+        if (!looking.test(player)) {
+            told.remove(player);
+            return;
+        }
+        Proscenium api = Proscenium.lookup();
+        WorldKnowledge wk = plugin.of(w, player);
+        if (api == null || wk == null || !told.add(player)) return;
+        Pos here = new Pos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+        Set<String> in = new TreeSet<>();
+        for (LocaleInfo l : api.localeAt(w.getName(), here)) in.add(l.id());
+        List<Places.Place> all = new ArrayList<>();
+        for (LocaleInfo l : api.locales("{\"min_integrity\":0}", new Near(w.getName(), here, AROUND, 100)).places()) {
+            Places.Place p = in.contains(l.id()) || l.parent() != null || l.orphaned() ? null : read(l.id());
+            if (p != null) all.add(p);
+        }
+        Places.Place to;
+        boolean heard;
+        synchronized (plugin.core) {
+            to = wk.places.nearest(player, all, x, z);
+            heard = to != null && wk.knowledge.createUnknown(player, Places.ref(to.id).text(), null, new Source("hearsay", QUEST, "trusted")).ok();
+        }
+        if (to == null) {
+            say.accept(player, Message.translation("knowitall.places.none"));
+            return;
+        }
+        say.accept(player, Message.translation(heard ? "knowitall.places.near" : "knowitall.places.again").param("place", to.name)
+            .param("blocks", Math.max(10, Math.round(Places.away(to, x, z) / 10) * 10)).param("way", Message.translation("knowitall.places.way." + Places.way(to, x, z))));
+    }
+
+    /** A building or a site isn't what it was: true for everyone, and seen by whoever is in it. */
+    private void changed(String place) {
+        if (place == null) return;
+        everywhere(wk -> {
+            SubjectRef ref = Places.ref(place);
+            Places.Place p = ref == null || wk.store.subject(ref) == null ? null : read(place);
+            if (p != null) wk.places.truth(p);
+        });
+        Proscenium api = Proscenium.lookup();
+        SiteInfo site = api == null ? null : api.site(place);
+        List<String> buildings = site == null ? List.of(place) : site.members();
+        for (String b : buildings) {
+            for (String player : inside.getOrDefault(b, Set.of())) see(player, b, false);
+        }
+    }
+
+    private void everywhere(java.util.function.Consumer<WorldKnowledge> act) {
+        for (WorldKnowledge wk : plugin.worlds()) {
+            wk.world.execute(() -> {
+                synchronized (plugin.core) {
+                    act.accept(wk);
+                }
+            });
+        }
+    }
+
+    /** A reference that's one of Proscenium's places: makes it a subject of this world's notes. Holds the core lock. */
+    boolean discover(WorldKnowledge wk, SubjectRef ref) {
+        if (!Places.ours(ref)) return false;
+        Places.Place p = read(ref.id().substring(ref.id().lastIndexOf('/') + 1));
+        return p != null && wk.places.truth(p) != null;
+    }
+
+    /** The smallest building a position is in, as a subject. Holds the core lock. */
+    SubjectRef building(WorldKnowledge wk, Map<String, Object> at) {
+        Proscenium api = Proscenium.lookup();
+        String world = Obj.str(at, "world");
+        if (api == null || world == null) return null;
+        Pos pos = new Pos((int) Math.floor(Obj.num(at, "x", 0)), (int) Math.floor(Obj.num(at, "y", 0)), (int) Math.floor(Obj.num(at, "z", 0)));
+        for (LocaleInfo l : api.localeAt(world, pos)) {
+            SubjectRef ref = Places.ref(l.id());
+            if (ref != null && (wk.store.subject(ref) != null || discover(wk, ref))) return ref;
+        }
+        return null;
+    }
+
+    /** What Proscenium says of a building or a site now, or null when it has no such place. */
+    static Places.Place read(String id) {
+        Proscenium api = Proscenium.lookup();
+        Details d = api == null ? null : api.describe(id);
+        if (d != null && d.locale() != null) {
+            LocaleInfo l = d.locale();
+            Places.Place p = place(api, id, l.name());
+            p.kind = l.kind();
+            p.detail = l.detail();
+            for (String tag : d.tags() == null ? List.<String>of() : d.tags()) p.underground |= tag.equals("underground") || tag.endsWith(":underground");
+            if (l.anchor() != null && l.anchor().at() != null) {
+                Pos at = l.anchor().at();
+                p.at = Places.at(l.anchor().world(), at.x(), at.y(), at.z());
+            }
+            if (l.state() != null) p.state = new ArrayList<>(l.state());
+            p.heldBy = l.heldBy();
+            for (MarkInfo m : d.marks()) {
+                if (m.missing() || !Places.noticed(m.role())) continue;
+                String name = api.name(m.reference(), "bare");
+                p.inside.add(name == null ? m.role() : name);
+            }
+            for (String s : new TreeSet<>(d.sites())) {
+                SiteInfo site = p.site == null ? api.site(s) : null;
+                if (site != null && !grouping(site)) p.site = site(api, site);
+            }
+            return p;
+        }
+        SiteInfo s = api == null ? null : api.site(id);
+        return s == null || grouping(s) ? null : site(api, s);
+    }
+
+    /** A site grouped for a quest or a test, not somewhere a player would name (Proscenium's tag): no place of ours. */
+    static boolean grouping(SiteInfo s) {
+        for (String tag : s.tags() == null ? List.<String>of() : s.tags()) {
+            if (tag.equals("grouping") || tag.endsWith(":grouping")) return true;
+        }
+        return false;
+    }
+
+    private static Places.Place site(Proscenium api, SiteInfo s) {
+        Places.Place p = place(api, s.id(), s.name());
+        p.kind = s.kind();
+        if (s.state() != null) p.state = new ArrayList<>(s.state());
+        p.heldBy = s.heldBy();
+        return p;
+    }
+
+    private static Places.Place place(Proscenium api, String id, String otherwise) {
+        String name = api.name(id, "a");
+        String title = api.name(id, "title");
+        if (name == null) name = otherwise == null ? "a place" : otherwise;
+        Places.Place p = new Places.Place(id, Glyphs.plain(name), Glyphs.plain(title == null ? knowitall.notes.FieldNotes.capital(name) : title));
+        List<NameInfo> given = new ArrayList<>();
+        try {
+            List<NameInfo> g = api.givenNames(id);
+            if (g != null) given.addAll(g);
+        } catch (LinkageError e) {
+            // a Proscenium from before given names: its title is all there is
+        }
+        given.sort(java.util.Comparator.comparingLong(NameInfo::at));
+        for (int i = 0; i < given.size(); i++) {
+            NameInfo g = given.get(i);
+            if (g.name() == null || g.name().isBlank()) continue;
+            // As a heading says it, like the place's title: its newest is the title.
+            String said = i == given.size() - 1 && title != null ? title : knowitall.notes.FieldNotes.capital(g.name().trim());
+            p.given.add(new Places.Given(Glyphs.plain(said), g.by(), g.at()));
+        }
+        return p;
+    }
+}

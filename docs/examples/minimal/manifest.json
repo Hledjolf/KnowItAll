@@ -1,0 +1,9 @@
+{
+  "Group": "YourName",
+  "Name": "MeadowNotes",
+  "Version": "1.0.0",
+  "Description": "The smallest KnowItAll file there is: one collection.",
+  "Authors": [ { "Name": "Your Name" } ],
+  "IncludesAssetPack": true,
+  "ServerVersion": "*"
+}
