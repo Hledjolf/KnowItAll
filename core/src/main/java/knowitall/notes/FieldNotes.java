@@ -179,6 +179,9 @@ public final class FieldNotes {
     /** This world's operator settings (OPERATOR-SETTINGS.md). After changing them, {@link #applySettings()}. */
     public final Settings settings = new Settings();
 
+    /** The names each player has played under here, kept with the world's notes for the Operators tab. */
+    public final PlayerNames players = new PlayerNames();
+
     public FieldNotes(Knowledge k) {
         this.k = k;
         this.markers = new Markers(k, this);
@@ -1335,7 +1338,9 @@ public final class FieldNotes {
         if (from.equals("default") && s.overridesMods) return "  " + s.key + ": each mod's own";
         String v = Setting.show(settings.get(s.key));
         if (from.equals("world")) return "  " + s.key + ": " + v + " (this world's; the server's is " + Setting.show(settings.serverValue(s.key)) + ")";
-        return "  " + s.key + ": " + v + (from.equals("server") ? " (the server's)" : " (the default)");
+        if (from.equals("default")) return "  " + s.key + ": " + v + " (the default)";
+        // The server's config.json lists every setting, so most come from it: say when that's the default too.
+        return "  " + s.key + ": " + v + (s.def != null && v.equals(Setting.show(s.def)) ? " (the server's, which is the default)" : " (the server's)");
     }
 
     private void settingsList(Reply r) {
@@ -1491,7 +1496,8 @@ public final class FieldNotes {
                     boolean had = settings.clear(s.key);
                     applySettings();
                     r.settingsChanged = had;
-                    r.lines.add((had ? "This world uses the server's value again: " : "This world had no value of its own: ") + settingLine(s).trim());
+                    r.lines.add((had ? "Done: this world uses the server's value again. " : "Nothing to change: this world already uses the server's value. ")
+                        + settingLine(s).trim());
                     return;
                 }
                 try {

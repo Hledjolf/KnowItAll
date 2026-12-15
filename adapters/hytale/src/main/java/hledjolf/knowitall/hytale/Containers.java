@@ -14,7 +14,6 @@ import com.hypixel.hytale.component.system.RefSystem;
 import com.hypixel.hytale.component.system.tick.RunWhenPausedSystem;
 import com.hypixel.hytale.component.system.tick.TickingSystem;
 import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
-import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.inventory.ItemStack;
 import com.hypixel.hytale.server.core.inventory.container.ItemContainer;
 import com.hypixel.hytale.server.core.modules.block.BlockModule;
@@ -313,8 +312,8 @@ final class Containers {
         try {
             for (PlayerRef pr : w.getPlayerRefs()) {
                 if (!player.equals(pr.getUuid()) || pr.getReference() == null || !pr.getReference().isValid()) continue;
-                Player p = pr.getReference().getStore().getComponent(pr.getReference(), Player.getComponentType());
-                var zone = p == null ? null : p.getWorldMapTracker().getCurrentZone();
+                var tracker = pr.getWorldMapTracker();
+                var zone = tracker == null ? null : tracker.getCurrentZone();
                 return zone == null || zone.regionName() == null ? null : SubjectRef.parse("place:" + zone.regionName());
             }
         } catch (RuntimeException e) {

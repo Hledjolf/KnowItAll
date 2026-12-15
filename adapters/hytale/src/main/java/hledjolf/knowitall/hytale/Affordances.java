@@ -33,6 +33,8 @@ import knowitall.sidecar.Sidecars;
 final class Affordances {
     static final String MOD = "Hledjolf:CustomAffordances";
     static final String OUTCOME = "Hledjolf:KnowItAll/recover_lore";
+    /** Ticks a press's find may take to arrive (the bus delays a burst) before the press counts as finding nothing. */
+    static final long FIND_WAIT = 40;
 
     private final KnowItAllPlugin plugin;
     final Shelves shelves;
@@ -148,19 +150,19 @@ final class Affordances {
         if (l != null && !l.isEmpty()) {
             for (Iterator<Press> it = l.iterator(); it.hasNext();) {
                 Press p = it.next();
-                if (now <= p.tick + Observers.EMPTY_WAIT) continue;
+                if (now <= p.tick + FIND_WAIT) continue;
                 it.remove();
                 count(w, p, f == null ? new ArrayList<>() : f);
             }
         }
-        if (f != null && !f.isEmpty()) f.removeIf(x -> now > x.tick + 3 * Observers.EMPTY_WAIT);
+        if (f != null && !f.isEmpty()) f.removeIf(x -> now > x.tick + 3 * FIND_WAIT);
     }
 
     private void count(World w, Press p, List<Find> f) {
         Drops.Dropped got = null;
         for (Iterator<Find> it = f.iterator(); it.hasNext() && got == null;) {
             Find x = it.next();
-            if (!p.actor.equals(x.drop.actor) || Math.abs(x.tick - p.tick) > Observers.EMPTY_WAIT || !java.util.Arrays.equals(p.pos, x.drop.pos)) continue;
+            if (!p.actor.equals(x.drop.actor) || Math.abs(x.tick - p.tick) > FIND_WAIT || !java.util.Arrays.equals(p.pos, x.drop.pos)) continue;
             got = x.drop;
             it.remove();
         }

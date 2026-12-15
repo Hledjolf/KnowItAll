@@ -6,10 +6,10 @@ val hytaleServerJar = (findProperty("hytaleServerJar") as String?)
     ?: "${System.getenv("APPDATA")}/Hytale/install/release/package/game/latest/Server/HytaleServer.jar"
 
 // CommandDeck's library APIs (conditions, events, loot, bonus, work), compile-only: at run time they come from
-// CommandDeck's own jar. Compiled against 1.4.1, the first with loot rules.
-// A dev build also takes CommandDeck's 1.4.0+dev builds, which carry 1.4.1's contracts.
+// CommandDeck's own jar. Compiled against 1.4.2, the first with an event for every roll, heard() and the loot revision.
+// The manifest asks for 1.4.3, CommandDeck's port to Hytale 0.8.1: 1.4.2 doesn't run there. Nothing newer in its API is used.
 val commandDeckJar = (findProperty("commandDeckJar") as String?)
-    ?: rootProject.file("../CommandDeck/release/1.4.1/CommandDeck-1.4.1.jar").absolutePath
+    ?: rootProject.file("../CommandDeck/release/1.4.2/CommandDeck-1.4.2.jar").absolutePath
 
 // CustomAffordances' and Proscenium's APIs (both optional at run time): the mod's newest release, else its ready build.
 fun partnerJar(mod: String): Any {
@@ -43,8 +43,7 @@ tasks.withType<Test> {
 
 tasks.named<ProcessResources>("processResources") {
     inputs.property("version", rootProject.version.toString())
-    val dev = rootProject.version.toString().contains("dev")
-    filesMatching("manifest.json") { expand("version" to rootProject.version.toString(), "commanddeck" to if (dev) ">=1.4.0" else ">=1.4.1") }
+    filesMatching("manifest.json") { expand("version" to rootProject.version.toString(), "commanddeck" to ">=1.4.3") }
 }
 
 val pluginJar = tasks.named<Jar>("jar") {

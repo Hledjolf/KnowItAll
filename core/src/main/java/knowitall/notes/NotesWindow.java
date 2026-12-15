@@ -404,8 +404,7 @@ public final class NotesWindow {
                 if (notes.settings.bool(Settings.FORGET_CONFIRM) && !line.equals(pendingForget)) {
                     pendingForget = line;
                     FieldNotes.Reply ask = new FieldNotes.Reply();
-                    String who = names.person(target);
-                    ask.lines.add("Forget " + what + " for " + (who == null ? target : who) + "? This can't be undone. Press "
+                    ask.lines.add("Forget " + what + " for " + who(target, names) + "? This can't be undone. Press "
                         + (action.equals("forgetthis") ? "\"Forget this for them\"" : "Forget") + " again to go ahead.");
                     said(ask);
                     return ask;
@@ -680,6 +679,13 @@ public final class NotesWindow {
         return v;
     }
 
+    /** What the Operators tab calls a player: their name now, else the last they played under here, else their id. */
+    private String who(String id, FieldNotes.Names names) {
+        String n = names.person(id);
+        if (n == null) n = notes.players.last(id);
+        return n == null ? id : n;
+    }
+
     /** The Operators tab: this world, the settings and each player on the left; on the right, the one picked. */
     private void operators(View v, FieldNotes.Names names) {
         v.grid = false;
@@ -693,8 +699,7 @@ public final class NotesWindow {
         all.add(new Row(OPS + "world", "This world", (OPS + "world").equals(opSelected), 0));
         all.add(new Row(OPS + "settings", "Settings", (OPS + "settings").equals(opSelected), 0));
         for (String id : ids) {
-            String n = names.person(id);
-            String label = (n == null ? id : n) + (on.contains(id) ? ", online" : "");
+            String label = who(id, names) + (on.contains(id) ? ", online" : "");
             if (!q.isEmpty() && label.toLowerCase(Locale.ROOT).indexOf(q) < 0) continue;
             all.add(new Row(OPS + "player:" + id, label, (OPS + "player:" + id).equals(opSelected), 0));
         }
@@ -723,11 +728,14 @@ public final class NotesWindow {
                 line(v, "", notes.settingLine(s));
             }
         } else if (picked != null) {
-            String n = names.person(picked);
-            v.heading = n == null ? picked : n;
+            v.heading = who(picked, names);
             v.meta = (on.contains(picked) ? "Online. " : "Not online. ") + "Look at their notes as they see them, or type in the box and press a button.";
             v.opView = true;
             v.opTools = true;
+            line(v, "Id:", " " + picked);
+            List<String> also = new ArrayList<>(notes.players.all(picked));
+            also.remove(v.heading);
+            if (!also.isEmpty()) line(v, "Also played as:", " " + String.join(", ", also) + ".");
             FieldNotes.Reply r = notes.run("op inspect " + picked, env(player, picked, names));
             for (String l : r.lines) line(v, "", l);
             List<String> books = notes.bookIds();

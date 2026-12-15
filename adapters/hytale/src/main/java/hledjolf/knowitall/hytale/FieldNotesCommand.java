@@ -20,7 +20,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.accessor.SectionReader;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import knowitall.id.Kind;
@@ -163,7 +163,7 @@ final class FieldNotesCommand extends AbstractAsyncCommand {
         SubjectRef target = null;
         Ref<EntityStore> e = TargetUtil.getTargetEntity(ref, store);
         if (e != null && e.isValid()) {
-            NPCEntity npc = store.getComponent(e, NPCEntity.getComponentType());
+            NPCComponent npc = store.getComponent(e, NPCComponent.getComponentType());
             if (npc != null && npc.getRoleName() != null) target = make(Kind.CREATURE, npc.getRoleName());
         }
         if (target == null) {

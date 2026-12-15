@@ -186,7 +186,7 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
                     window.search(v == null ? "" : String.valueOf(v));
                     ScheduledFuture<?> old = pendingRedraw;
                     if (old != null) old.cancel(false);
-                    pendingRedraw = HytaleServer.SCHEDULED_EXECUTOR.schedule(() -> redrawOnWorld(), TYPING_DELAY_MS, TimeUnit.MILLISECONDS);
+                    pendingRedraw = HytaleServer.get().getTaskScheduler().schedule(() -> redrawOnWorld(), TYPING_DELAY_MS, TimeUnit.MILLISECONDS);
                     return;
                 }
                 case "counts":

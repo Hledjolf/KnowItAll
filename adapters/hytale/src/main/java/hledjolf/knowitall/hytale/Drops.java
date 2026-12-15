@@ -34,12 +34,16 @@ import org.joml.Vector3d;
 /**
  * CommandDeck's side of drops (CONTRACT.md §3.4a): its {@code core.loot_dropped} event, one trial per event for its
  * actor, and its odds and bonuses for a character now. Subscribed only while a player is online, because CommandDeck
- * builds the event only while someone hears it.
+ * builds the event only while someone hears it. From CommandDeck 1.4.2 the event comes for every roll, also one that
+ * gave nothing, and names the block's route and state.
  */
 final class Drops {
     static final String DROPPED = "core.loot_dropped";
     static final String GAME = "hytale:";
-    /** How long a cached answer is trusted: the loot caps, a mod's list or an item tag can change under one fingerprint. */
+    /**
+     * Without {@code Loot.revision()} (a CommandDeck before 1.4.2), how long a cached answer is trusted: the loot caps, a
+     * mod's list or an item tag can change under one fingerprint.
+     */
     static final long CACHE_MS = 5 * 60 * 1000;
     static final int CACHE_MAX = 512;
     /** How long an answer shown to a player is reused (Field Notes asks for the same source many times per page). */
@@ -49,6 +53,11 @@ final class Drops {
     static final class Dropped {
         String kind;
         String id;
+        /** For a block: {@code breaking}, {@code soft}, {@code harvest} or {@code tool} (a tool that changed its state). */
+        String route;
+        /** For a block: its state, as CommandDeck names it. */
+        String state;
+        /** Absent when no list was rolled: a block's own item, or a role with no drop list. */
         String list;
         boolean swapped;
         int[] pos;
@@ -74,8 +83,8 @@ final class Drops {
     private Subscription subscription;
     /** Test runs only: stay subscribed with nobody online. */
     volatile boolean hold;
-    /** Odds by source, list and fingerprint. Guarded by itself. */
-    private final Map<String, Timed> cache = new LinkedHashMap<>();
+    /** Odds by source, list, fingerprint and CommandDeck's loot revision. Guarded by itself. */
+    private final Map<String, RuledOdds> cache = new LinkedHashMap<>();
     /** Odds shown lately, by player, source and action. Guarded by itself. */
     private final Map<String, Timed> shown = new HashMap<>();
     /** The entity tags the game gives each role, from the last one that died: loot rules can ask for them. */
@@ -123,7 +132,7 @@ final class Drops {
             bus = null;
         }
         if (bus == null || loot() == null) {
-            warnOnce("CommandDeck 1.4.1 or later isn't running: drops aren't counted");
+            warnOnce("CommandDeck 1.4.2 or later isn't running: drops aren't counted");
             return;
         }
         subscription = bus.subscribe(ConditionsBridge.OWNER, DROPPED, null, e -> {
@@ -151,6 +160,8 @@ final class Drops {
         Dropped d = new Dropped();
         d.kind = Obj.str(src, "kind", "");
         d.id = bare(Obj.str(src, "id"));
+        d.route = Obj.str(src, "route");
+        d.state = Obj.str(src, "state");
         d.list = bare(Obj.str(m, "list"));
         d.swapped = Obj.bool(m, "list_swapped", false);
         List<Object> p = Obj.list(m, "position");
@@ -221,18 +232,32 @@ final class Drops {
         return (int) Math.max(0, Math.min(Integer.MAX_VALUE, n));
     }
 
-    private static String key(Source s, String fingerprint) {
-        return s.kind() + "|" + s.id() + "|" + s.state() + "|" + s.route() + "|" + s.list() + "|" + fingerprint;
+    /**
+     * What moves the odds without moving the fingerprint (a loot cap, a mod's list, a tag's entries): CommandDeck's loot
+     * revision. Asked every time, never kept. Before 1.4.2, the five minutes a cached answer was trusted for.
+     */
+    private static long revision() {
+        Loot l = loot();
+        try {
+            if (l != null) return l.revision();
+        } catch (LinkageError e) {
+            // a CommandDeck before 1.4.2
+        }
+        return -(System.currentTimeMillis() / CACHE_MS);
     }
 
-    /** Keeps an answer. One that differs from what its fingerprint gave before means something outside it changed: start over. */
-    private void keep(Source s, RuledOdds o) {
+    private static String key(Source s, String fingerprint, long revision) {
+        return s.kind() + "|" + s.id() + "|" + s.state() + "|" + s.route() + "|" + s.list() + "|" + fingerprint + "|" + revision;
+    }
+
+    /** Keeps an answer. One that differs from what its key gave before means something outside it changed: start over. */
+    private void keep(Source s, RuledOdds o, long revision) {
         if (o == null || o.fingerprint.isEmpty()) return;
         synchronized (cache) {
-            String k = key(s, o.fingerprint);
-            Timed had = cache.remove(k);
-            if (had != null && !had.odds.same(o)) cache.clear();
-            cache.put(k, new Timed(o, System.currentTimeMillis()));
+            String k = key(s, o.fingerprint, revision);
+            RuledOdds had = cache.remove(k);
+            if (had != null && !had.same(o)) cache.clear();
+            cache.put(k, o);
             if (cache.size() > CACHE_MAX) cache.remove(cache.keySet().iterator().next());
         }
     }
@@ -245,22 +270,23 @@ final class Drops {
         if (fingerprint == null || fingerprint.isEmpty()) return null;
         Source s = source(subject, action, ownList, state, w.getName(), pos);
         if (s == null) return null;
+        long revision = revision();
         synchronized (cache) {
-            Timed t = cache.get(key(s, fingerprint));
-            if (t != null && System.currentTimeMillis() - t.at < CACHE_MS) return t.odds;
+            RuledOdds kept = cache.get(key(s, fingerprint, revision));
+            if (kept != null) return kept;
         }
         RuledOdds o = ask(s, actor);
-        keep(s, o);
+        keep(s, o, revision);
         // Another fingerprint: the rules in force moved between the drop and now (a gate this very drop opened). These
         // odds aren't the drop's, so it weighs 1.
         return o == null || !o.fingerprint.equals(fingerprint) ? null : o;
     }
 
-    /** The actor's odds now, for a drop that gave nothing and so raised no event. Null when they can't be had. */
+    /** The actor's odds now, asked afresh. Null when they can't be had. */
     RuledOdds at(World w, String actor, SubjectRef subject, String action, String ownList, String state, int[] pos) {
         Source s = source(subject, action, ownList, state, w.getName(), pos);
         RuledOdds o = s == null ? null : ask(s, actor);
-        if (o != null) keep(s, o);
+        if (o != null) keep(s, o, revision());
         return o;
     }
 

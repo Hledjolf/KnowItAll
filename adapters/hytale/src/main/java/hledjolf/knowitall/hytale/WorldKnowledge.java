@@ -21,6 +21,7 @@ final class WorldKnowledge {
     final knowitall.lore.Songs songs;
     final knowitall.engine.Places places;
     static final String SETTINGS = "settings.json";
+    static final String PLAYERS = "players.json";
     /** How each mod's KnowItAll files loaded here, in words, for the Operators tab. */
     volatile java.util.List<String> sidecarReport = java.util.Collections.emptyList();
 
@@ -84,11 +85,20 @@ final class WorldKnowledge {
         knowledge.songs(songs);
         notes.sidecars(sidecars);
         sidecars.stage = new Recogniser(plugin, world, knowledge);
-        knowledge.publish((type, json) -> {
-            World here = KnowItAllPlugin.here(); // the bus delivers on the world it's told of
-            EventsBridge.emit(plugin, (here == null ? world : here).getName(), type, json);
+        knowledge.publish(new knowitall.engine.BusEvents.Sink() {
+            @Override
+            public void emit(String type, String json) {
+                World here = KnowItAllPlugin.here(); // the bus delivers on the world it's told of
+                EventsBridge.emit(plugin, (here == null ? world : here).getName(), type, json);
+            }
+
+            @Override
+            public boolean heard(String type) {
+                return EventsBridge.heard(type);
+            }
         });
         loadSettings(plugin);
+        loadPlayerNames(plugin);
     }
 
     /** The world a player is in: this one, or an instance they went to from here. */
@@ -122,6 +132,22 @@ final class WorldKnowledge {
 
     void saveSettings() {
         files.write(SETTINGS, knowitall.json.Json.pretty(notes.settings.overrides()) + "\n");
+    }
+
+    /** The names each player has played under here ({@code knowitall/players.json}), for the Operators tab. */
+    private void loadPlayerNames(KnowItAllPlugin plugin) {
+        String text = files.read(PLAYERS);
+        if (text == null) return;
+        try {
+            notes.players.load(knowitall.json.Obj.map(knowitall.json.Json.parse(text)));
+        } catch (RuntimeException e) {
+            plugin.warn("world " + world.getName() + ": " + PLAYERS + " unreadable, so players not online show by their ids: " + e.getMessage());
+        }
+    }
+
+    /** A player seen under a name: written down when it's new to this world's notes. */
+    void playerSeen(String id, String name) {
+        if (notes.players.seen(id, name)) files.write(PLAYERS, knowitall.json.Json.pretty(notes.players.toJson()) + "\n");
     }
 
     /** This world's settings. */

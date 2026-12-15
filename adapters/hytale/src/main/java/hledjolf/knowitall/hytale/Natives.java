@@ -134,6 +134,7 @@ final class Natives {
             if (pr.getUsername() != null) FieldNotesCommand.SEEN.put(id, pr.getUsername());
             WorldKnowledge wk = plugin.of(w, id);
             if (wk == null) continue;
+            if (pr.getUsername() != null) wk.playerSeen(id, pr.getUsername());
             Seen sn = bySeen.computeIfAbsent(id, x -> new Seen());
             Player player = s.getComponent(ref, Player.getComponentType());
             PlayerMemories mem = null;
@@ -210,12 +211,12 @@ final class Natives {
                 sn.first = false;
                 if (zones != null) {
                     undiscover = im.forgottenRegions(id, zones);
-                    String there = gameRegion(player);
+                    String there = gameRegion(pr);
                     if (in != null) undiscover.remove(in);
                     if (there != null) undiscover.remove(there);
                 }
             }
-            if (undiscover != null && !undiscover.isEmpty()) undiscover(w, player, pr.getUsername(), sn, undiscover);
+            if (undiscover != null && !undiscover.isEmpty()) undiscover(w, pr, pr.getUsername(), sn, undiscover);
             toasts(wk, pr, id);
             TransformComponent at = plugin.scenery() == null ? null : s.getComponent(ref, TransformComponent.getComponentType());
             if (at != null && at.getPosition() != null) plugin.scenery().guide(w, id, at.getPosition().x, at.getPosition().y, at.getPosition().z);
@@ -224,7 +225,7 @@ final class Natives {
     }
 
     /** The region the game has them in, or null. */
-    private static String gameRegion(Player player) {
+    private static String gameRegion(PlayerRef player) {
         try {
             WorldMapTracker t = player.getWorldMapTracker();
             WorldMapTracker.ZoneDiscoveryInfo z = t == null ? null : t.getCurrentZone();
@@ -240,7 +241,7 @@ final class Natives {
      * Has the game forget regions an operator made this player forget (CONTRACT.md §12.6), so walking in is a discovery
      * again, with the game's own title. On the world's thread, as {@code undiscoverZones} sends the map's settings.
      */
-    private void undiscover(World w, Player player, String who, Seen sn, Set<String> regions) {
+    private void undiscover(World w, PlayerRef player, String who, Seen sn, Set<String> regions) {
         try {
             WorldMapTracker t = player.getWorldMapTracker();
             if (t == null || !t.undiscoverZones(w, regions)) return;
@@ -274,7 +275,7 @@ final class Natives {
     static knowitall.id.SubjectRef region(World w, String player) {
         try {
             Ref<EntityStore> ref = w.isInThread() ? w.getEntityStore().getRefFromUUID(java.util.UUID.fromString(player)) : null;
-            Player p = ref == null || !ref.isValid() ? null : ref.getStore().getComponent(ref, Player.getComponentType());
+            PlayerRef p = ref == null || !ref.isValid() ? null : ref.getStore().getComponent(ref, PlayerRef.getComponentType());
             var zone = p == null || p.getWorldMapTracker() == null ? null : p.getWorldMapTracker().getCurrentZone();
             return zone == null || zone.regionName() == null ? null : knowitall.id.SubjectRef.parse("place:" + zone.regionName());
         } catch (RuntimeException e) {

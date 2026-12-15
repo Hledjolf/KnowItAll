@@ -11,7 +11,7 @@ import com.hypixel.hytale.server.core.modules.entity.component.TransformComponen
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import hledjolf.knowitall.api.RecitalHandle;
 import hledjolf.knowitall.api.Result;
 import java.util.ArrayList;
@@ -192,7 +192,7 @@ final class Singing {
             }
             plugin.warn("recital not paced by CommandDeck (" + s.refusal() + ": " + s.message() + "); using a timer");
         }
-        run.timer = HytaleServer.SCHEDULED_EXECUTOR.scheduleAtFixedRate(() -> w.execute(run::tick), 0, TICK_MS, TimeUnit.MILLISECONDS);
+        run.timer = HytaleServer.get().getTaskScheduler().scheduleAtFixedRate(() -> w.execute(run::tick), 0, TICK_MS, TimeUnit.MILLISECONDS);
         return run;
     }
 
@@ -213,7 +213,7 @@ final class Singing {
         }
         Nameplate n = store.getComponent(ref, Nameplate.getComponentType());
         if (n != null && n.getText() != null && !n.getText().isEmpty()) return n.getText();
-        NPCEntity npc = store.getComponent(ref, NPCEntity.getComponentType());
+        NPCComponent npc = store.getComponent(ref, NPCComponent.getComponentType());
         if (npc != null && npc.getRoleName() != null) {
             SubjectRef creature = SubjectRef.parse("creature:" + npc.getRoleName());
             return creature == null ? FieldNotesCommand.readable(npc.getRoleName())

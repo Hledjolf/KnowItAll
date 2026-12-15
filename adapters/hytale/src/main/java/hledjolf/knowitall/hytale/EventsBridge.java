@@ -39,6 +39,20 @@ final class EventsBridge {
         return ok;
     }
 
+    /**
+     * Whether anyone would receive an event of this type now (events API 1.1, CommandDeck 1.4.2): asked before every
+     * event, and never kept, since a mod may subscribe at any time. True when the bus can't say.
+     */
+    static boolean heard(String type) {
+        Events bus = bus();
+        if (bus == null) return false;
+        try {
+            return bus.heard(type);
+        } catch (LinkageError e) {
+            return true; // a CommandDeck before 1.4.2
+        }
+    }
+
     static void emit(KnowItAllPlugin plugin, String world, String type, String payloadJson) {
         Events bus = bus();
         if (bus == null) return;

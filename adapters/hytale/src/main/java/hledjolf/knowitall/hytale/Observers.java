@@ -30,7 +30,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.accessor.SectionReader;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.TargetUtil;
-import com.hypixel.hytale.server.npc.entities.NPCEntity;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
 import com.hypixel.hytale.server.npc.role.support.WorldSupport;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -41,7 +41,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 import knowitall.catalogue.Catalogue;
 import knowitall.catalogue.Route;
@@ -55,11 +54,11 @@ import org.joml.Vector3i;
  * What players do, as trials (MODEL.md §1, "Observations"; CONTRACT.md §3.4a). What dropped comes from CommandDeck's
  * {@code core.loot_dropped} ({@link Drops}); this keeps what that event can't say:
  * <ul>
- * <li><b>How a block was broken.</b> {@code BreakBlockEvent} on a player notes the action (harvest, soft, break, or
- * break with a tool the block has a route for), matched to the drop's event by player and position.</li>
- * <li><b>Drops of nothing.</b> A roll that gives nothing puts nothing in the world, so no event comes. A break or kill
- * whose event hasn't come after {@link #EMPTY_WAIT} ticks is a trial that gave nothing, if its roll can give nothing.
- * Without these, anything rarer than always would read as too common.</li>
+ * <li><b>Which tool broke a block.</b> {@code BreakBlockEvent} on a player notes the action, matched to the drop's
+ * event by player and position. The event's route says harvest, soft or breaking, and its list names a tool's own
+ * list; a tool's route that rolls no list (shears on a plant: it drops itself) is told by the item held.</li>
+ * <li><b>Drops of nothing</b> come as events with no stacks (CommandDeck 1.4.2). A break or kill whose event hasn't
+ * come after {@link #STALE} ticks rolled nothing (a block removed in creative mode, a cancelled break): not a trial.</li>
  * <li><b>Farming harvests,</b> which CommandDeck leaves as they are: the crop goes straight to the player's hand with
  * only {@code InteractivelyPickupItemEvent}, before the plant changes, so the plant is the block they're looking at.
  * No loot rule reaches these, so they're counted with no fingerprint.</li>
@@ -78,8 +77,6 @@ final class Observers {
     private final Map<String, List<Break>> breaks = new ConcurrentHashMap<>();
     private final Map<String, List<Kill>> kills = new ConcurrentHashMap<>();
     private final Map<String, List<Break>> farmed = new ConcurrentHashMap<>();
-    /** Breaks and kills in a row that should have raised an event and didn't. Past a few, "no event" says nothing. */
-    private final AtomicInteger missed = new AtomicInteger();
     private static final StackWalker WALKER = StackWalker.getInstance();
     /** Damage dealt to each NPC so far, for its health at death. Only touched on its world's thread. */
     private final Map<Ref<EntityStore>, double[]> dealt = new ConcurrentHashMap<>();
@@ -138,8 +135,8 @@ final class Observers {
         }
     }
 
-    /** Ticks a drop's event may take (the bus delays a burst) before its absence means nothing dropped. */
-    static final long EMPTY_WAIT = 40;
+    /** Ticks a drop's event may take (the bus delays a burst) before its break or kill is given up: nothing was rolled. */
+    static final long STALE = 20 * 10;
     static final long KILL_TIMEOUT = 20 * 30;
     /** How far a player can reach a crop. */
     static final double REACH = 8;
@@ -179,7 +176,7 @@ final class Observers {
         reg.registerSystem(new EntityEventSystem<EntityStore, Damage>(Damage.class) {
             @Override
             public Query<EntityStore> getQuery() {
-                return Query.or(PlayerRef.getComponentType(), NPCEntity.getComponentType());
+                return Query.or(PlayerRef.getComponentType(), NPCComponent.getComponentType());
             }
 
             @Override
@@ -201,11 +198,11 @@ final class Observers {
                 if (from == null || !from.isValid()) return;
                 String hurtPlayer = playerId(s, target);
                 if (hurtPlayer != null) {
-                    NPCEntity npc = s.getComponent(from, NPCEntity.getComponentType());
+                    NPCComponent npc = s.getComponent(from, NPCComponent.getComponentType());
                     if (npc != null) damageTaken(w, hurtPlayer, npc.getRoleName(), d.getAmount());
                     return;
                 }
-                if (s.getComponent(target, NPCEntity.getComponentType()) != null) {
+                if (s.getComponent(target, NPCComponent.getComponentType()) != null) {
                     dealt.computeIfAbsent(target, x -> new double[1])[0] += d.getAmount();
                 }
             }
@@ -271,14 +268,14 @@ final class Observers {
         reg.registerSystem(new DeathSystems.OnDeathSystem() {
             @Override
             public Query<EntityStore> getQuery() {
-                return NPCEntity.getComponentType();
+                return NPCComponent.getComponentType();
             }
 
             @Override
             public void onComponentAdded(Ref<EntityStore> ref, DeathComponent d, Store<EntityStore> s, CommandBuffer<EntityStore> b) {
                 World w = world(s);
                 if (w == null) return;
-                NPCEntity npc = s.getComponent(ref, NPCEntity.getComponentType());
+                NPCComponent npc = s.getComponent(ref, NPCComponent.getComponentType());
                 if (d == null || npc == null) return;
                 Damage info = d.getDeathInfo();
                 String player = null;
@@ -301,7 +298,7 @@ final class Observers {
         reg.registerSystem(new RefSystem<EntityStore>() {
             @Override
             public Query<EntityStore> getQuery() {
-                return Query.and(DeathComponent.getComponentType(), NPCEntity.getComponentType());
+                return Query.and(DeathComponent.getComponentType(), NPCComponent.getComponentType());
             }
 
             @Override
@@ -333,16 +330,12 @@ final class Observers {
                 if (affordances != null) affordances.tick(w, now);
                 List<Break> f = farmed.get(w.getName());
                 if (f != null && !f.isEmpty()) {
-                    for (Break h : take(f, h -> now > h.tick)) count(w, h, h.list, false, h.items, "", null);
+                    for (Break h : take(f, h -> now > h.tick)) count(w, h, h.action, h.list, false, h.items, "", null);
                 }
                 List<Break> b = breaks.get(w.getName());
-                if (b != null && !b.isEmpty()) {
-                    for (Break br : take(b, br -> now > br.tick + EMPTY_WAIT)) emptyBreak(w, br);
-                }
+                if (b != null && !b.isEmpty()) take(b, br -> now > br.tick + STALE);
                 List<Kill> l = kills.get(w.getName());
-                if (l != null && !l.isEmpty()) {
-                    for (Kill k : take(l, k -> (k.removed >= 0 && now > k.removed + EMPTY_WAIT) || now > k.started + KILL_TIMEOUT)) emptyKill(w, k);
-                }
+                if (l != null && !l.isEmpty()) take(l, k -> (k.removed >= 0 && now > k.removed + STALE) || now > k.started + KILL_TIMEOUT);
             }
         });
     }
@@ -396,6 +389,7 @@ final class Observers {
     /**
      * The tool route a held item takes on a block, or null. The game matches a route's tool type with the tool named in
      * the item's interaction, which the event doesn't carry; the items are named for it ({@code Tool_Shears_Basic}).
+     * The drop's event names a tool's list, which settles it ({@link #action}); this is for a tool's route with none.
      */
     private static String toolRoute(BlockGathering g, ItemStack held) {
         if (g == null || g.getToolData() == null || held == null || held.getItemId() == null) return null;
@@ -442,9 +436,8 @@ final class Observers {
 
     // ---- CommandDeck's drops ------------------------------------------------------------------------------------
 
-    /** A block's final drop, on its world's thread. */
+    /** A block's final drop, or its roll of nothing, on its world's thread. */
     void blockDropped(World w, Drops.Dropped d) {
-        missed.set(0);
         if (d.pos == null) return;
         Break br = null;
         List<Break> l = breaks.get(w.getName());
@@ -453,32 +446,66 @@ final class Observers {
                 if (x.player.equals(d.actor) && x.pos[0] == d.pos[0] && x.pos[1] == d.pos[1] && x.pos[2] == d.pos[2] && x.block.id().equals(d.id)) br = x;
             }
         }
+        Catalogue cat = plugin.catalogue();
         if (br != null) {
             l.remove(br);
-            RuledOdds o = br.action.startsWith("break:") ? null
-                : drops.behind(w, br.player, br.block, br.action, br.list, br.state, br.pos, d.fingerprint);
-            count(w, br, d.list, d.swapped, d.items, d.fingerprint, o);
+            String action = cat == null ? br.action : action(cat, br.block, br.action, d);
+            Route r = cat == null || action.equals(br.action) ? null : cat.route(br.block, action);
+            String own = action.equals(br.action) ? br.list : r == null ? null : r.listId;
+            RuledOdds o = action.startsWith("break:") ? null
+                : drops.behind(w, br.player, br.block, action, own, br.state, br.pos, d.fingerprint);
+            count(w, br, action, d.list, d.swapped, d.items, d.fingerprint, o);
             return;
         }
         // No break: a tool that changed the block's state and shook something off (a scraper). Its route is the tool's.
-        Catalogue cat = plugin.catalogue();
+        // Any other drop without its break (given up on, or begun before we were listening) isn't counted.
+        if (d.route != null && !d.route.equals("tool")) return;
         WorldKnowledge wk = plugin.of(w, d.actor);
         SubjectRef block = SubjectRef.parse("block:" + d.id);
         if (cat == null || wk == null || block == null) return;
         String action = null;
+        String only = null;
+        int tools = 0;
         for (Route r : cat.routes(block)) {
             if (!r.action.startsWith("break:")) continue;
-            if (action != null) return; // several tools: which one isn't known
-            action = r.action;
+            tools++;
+            only = r.action;
+            if (!d.swapped && d.list != null && d.list.equals(r.listId)) action = r.action;
         }
+        if (action == null && tools == 1) action = only;
+        if (action == null) return; // several tools: which one isn't known
         synchronized (plugin.core) {
-            if (action != null && wk.store.subject(block) != null) wk.knowledge.observeDrop(d.actor, block, action, null, false, d.items, d.fingerprint, null);
+            if (wk.store.subject(block) != null) wk.knowledge.observeDrop(d.actor, block, action, d.list, d.swapped, d.items, d.fingerprint, null);
         }
     }
 
-    /** A mob's final drop, without what it carried, on its world's thread. */
+    /**
+     * The action behind a block's drop. A tool's route holds when the event's list is the tool's own (or was swapped
+     * away, which hides it); otherwise the event's route says harvest, soft or breaking (of a block with both, breaking
+     * when what's held can mine it). Without a route (a CommandDeck before 1.4.2), what the break noted.
+     */
+    private static String action(Catalogue cat, SubjectRef block, String noted, Drops.Dropped d) {
+        if (!d.swapped && d.list != null) {
+            for (Route r : cat.routes(block)) {
+                if (r.action.startsWith("break:") && d.list.equals(r.listId)) return r.action;
+            }
+        }
+        Route tool = noted.startsWith("break:") ? cat.route(block, noted) : null;
+        if (d.route == null || (tool != null && (d.swapped || java.util.Objects.equals(tool.listId, d.list)))) return noted;
+        switch (d.route) {
+            case "harvest":
+                return "harvest";
+            case "soft":
+                return "soft";
+            case "breaking":
+                return "break";
+            default:
+                return noted;
+        }
+    }
+
+    /** A mob's final drop, without what it carried, or its roll of nothing, on its world's thread. */
     void mobDropped(World w, Drops.Dropped d) {
-        missed.set(0);
         Kill k = null;
         double best = Double.MAX_VALUE;
         List<Kill> l = kills.get(w.getName());
@@ -510,65 +537,20 @@ final class Observers {
         }
     }
 
-    private void count(World w, Break br, String list, boolean swapped, Map<String, Long> items, String fingerprint, RuledOdds o) {
+    private void count(World w, Break br, String action, String list, boolean swapped, Map<String, Long> items, String fingerprint, RuledOdds o) {
         WorldKnowledge wk = plugin.of(w, br.player);
         Catalogue cat = plugin.catalogue();
         if (wk == null || cat == null || (br.event != null && br.event.isCancelled())) return;
         synchronized (plugin.core) {
             if (wk.store.subject(br.block) == null) return;
-            Route r = cat.route(br.block, br.action);
+            Route r = cat.route(br.block, action);
             // Not a trial of the block's odds: a block a player placed that gives itself back instead of its list, or a
-            // state of the block that gives an item of its own.
+            // state of the block that gives an item of its own (and nothing, when a rule took that item).
             boolean placed = br.placedItem != null && items.size() == 1 && items.containsKey(br.placedItem) && (r == null || !br.placedItem.equals(r.item));
             boolean ownItem = br.stateful && list == null && (r == null || r.listId != null || !items.containsKey(r.item));
-            if (placed || ownItem) wk.knowledge.learnYield(br.player, br.block, br.action, items);
-            else wk.knowledge.observeDrop(br.player, br.block, br.action, list, swapped, items, fingerprint, o);
-        }
-    }
-
-    /** Whether a missing event can be taken to mean an empty drop. */
-    private boolean hearing() {
-        return drops.listening() && missed.get() < 3;
-    }
-
-    private void emptyBreak(World w, Break br) {
-        if ((br.event != null && br.event.isCancelled()) || !hearing() || br.action.startsWith("break:")) return;
-        if (br.list == null) {
-            missed.incrementAndGet(); // its own item always drops
-            return;
-        }
-        RuledOdds o = drops.at(w, br.player, br.block, br.action, br.list, br.state, br.pos);
-        String rolled = o == null || o.list == null ? br.list : o.list;
-        if (!canGiveNothing(w, br.block, br.action, rolled)) {
-            missed.incrementAndGet();
-            return;
-        }
-        count(w, br, rolled, !rolled.equals(br.list), new TreeMap<>(), o == null ? "" : o.fingerprint, o);
-    }
-
-    private void emptyKill(World w, Kill k) {
-        SubjectRef c = creature(k.role);
-        if (c == null || k.removed < 0) return; // never removed: it hasn't dropped
-        if (k.dropList == null) {
-            countKill(w, k, c, null, false, new TreeMap<>(), "", null); // nothing to roll: a kill all the same
-            return;
-        }
-        if (!hearing()) return;
-        int[] pos = k.pos == null ? null : new int[] {(int) Math.floor(k.pos.x), (int) Math.floor(k.pos.y), (int) Math.floor(k.pos.z)};
-        RuledOdds o = drops.at(w, k.player, c, "kill", k.dropList, null, pos);
-        String rolled = o == null || o.list == null ? k.dropList : o.list;
-        if (!canGiveNothing(w, c, "kill", rolled)) {
-            missed.incrementAndGet();
-            return;
-        }
-        countKill(w, k, c, rolled, !rolled.equals(k.dropList), new TreeMap<>(), o == null ? "" : o.fingerprint, o);
-    }
-
-    private boolean canGiveNothing(World w, SubjectRef subject, String action, String list) {
-        WorldKnowledge wk = plugin.of(w);
-        if (wk == null) return false;
-        synchronized (plugin.core) {
-            return wk.knowledge.canGiveNothing(subject, action, list);
+            if (ownItem && items.isEmpty()) return;
+            if (placed || ownItem) wk.knowledge.learnYield(br.player, br.block, action, items);
+            else wk.knowledge.observeDrop(br.player, br.block, action, list, swapped, items, fingerprint, o);
         }
     }
 

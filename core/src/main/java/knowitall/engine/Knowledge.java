@@ -426,25 +426,26 @@ public final class Knowledge implements KnowItAll {
             return o == null || o.chance <= 0 ? Double.valueOf(0) : null; // it can drop, but not tried under these rules
         }
         if (now.fingerprint.isEmpty()) return c.believedChance(item);
-        double[] w = weights(c.subject, c.action, c.list, now, null).get(item);
+        double[] w = weights(c.subject, c.action, c.list, now).get(item);
         return c.believedChance(item, w == null ? 1 : w[0]);
     }
 
     /**
-     * Each base item's weights under the odds in force. The odds know a source's list but not a block's own item, so
-     * that item weighs 1, or 0 when it should have dropped and {@code got} shows a rule took it.
+     * Each base item's weights under the odds in force: of the list rolled, or of a block's own item when it rolls
+     * none (CommandDeck's odds cover that from 1.4.2, so a gate or bonus on it shows there).
      */
-    private Map<String, double[]> weights(SubjectRef subject, String action, String list, RuledOdds odds, Map<String, Long> got) {
+    private Map<String, double[]> weights(SubjectRef subject, String action, String list, RuledOdds odds) {
         Route r = route(subject, action);
         String rolled = list != null ? list : r == null ? null : r.listId;
-        Map<String, ItemOdds> base = catalogue == null ? null : catalogue.listOdds(rolled);
-        Map<String, double[]> out = new TreeMap<>();
-        if (base != null && odds != null && rolled.equals(odds.list)) out.putAll(odds.weights(base));
-        if (list == null && r != null && r.item != null) {
-            Long n = got == null ? null : got.get(r.item);
-            if (got == null || (n != null && n > 0)) out.remove(r.item);
-            else out.put(r.item, new double[] {0, 0});
+        Map<String, ItemOdds> base = null;
+        if (catalogue != null && rolled != null) {
+            base = catalogue.listOdds(rolled);
+        } else if (catalogue != null && r != null && r.item != null) {
+            base = new TreeMap<>();
+            for (ItemOdds o : catalogue.trueOdds(r)) base.put(o.item, o);
         }
+        Map<String, double[]> out = new TreeMap<>();
+        if (base != null && odds != null && java.util.Objects.equals(rolled, odds.list)) out.putAll(odds.weights(base));
         return out;
     }
 
@@ -1631,7 +1632,7 @@ public final class Knowledge implements KnowItAll {
         if (foundIn != null) c.foundIn(foundIn, 1);
         deed(player, subject, action);
         if (fingerprint.isEmpty()) c.trial(items);
-        else c.trial(items, fingerprint, weights(subject, action, list, odds, items), baseItems(subject, action, list));
+        else c.trial(items, fingerprint, weights(subject, action, list, odds), baseItems(subject, action, list));
         store.saveCounter(player, c);
         touched(player, subject);
     }

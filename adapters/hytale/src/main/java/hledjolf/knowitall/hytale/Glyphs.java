@@ -1,7 +1,7 @@
 package hledjolf.knowitall.hytale;
 
 /**
- * Text as the client can draw it. Its font ({@code Client/Data/Shared/NunitoSans-VariableFontGlyphs.json}, 0.7.7) has
+ * Text as the client can draw it. Its font ({@code Client/Data/Shared/NunitoSans-VariableFontGlyphs.json}, 0.7.7 and 0.8.1) has
  * plain and accented Latin (to U+00FF) and Cyrillic, and shows "?" for anything else: no curly quotes, dashes, dots in
  * one character, arrows or note signs (playtest 2026-12-03). Letters of other scripts are left alone.
  */

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 (2026-12-14)
+For Hytale 0.8.1. Requires CommandDeck 1.4.3 or later.
+
+- **Drops of nothing are counted from CommandDeck's own word.** It now tells of every roll, also one that gave nothing, so nothing is guessed from a drop that didn't come.
+- **The right route, every time:** a tool's own drop (gravel with a pickaxe) is counted under that tool, and a block with both a soft and a breaking drop under the one the game used.
+- **A rule on a block's own item** (stone, ore) shows in its odds, and is weighed like any other.
+- **Operators tab:** each player is named by the character they last played as, also after a restart, and their page gives their id and any other names they've played under.
+- **`/fieldnotes op set <setting> default`** says plainly whether it changed anything, and when the server's value is also the default.
+- Fewer events are built when nobody is listening for them.
+
 ## 1.0.0 (2026-12-09)
 The first release, for Hytale 0.7.7. Requires CommandDeck 1.4.1 or later.
 

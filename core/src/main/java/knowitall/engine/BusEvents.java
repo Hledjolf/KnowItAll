@@ -59,6 +59,11 @@ public final class BusEvents implements Listener {
     /** Where events go: the adapter's call into the bus, for this world. */
     public interface Sink {
         void emit(String type, String payloadJson);
+
+        /** Whether anyone would receive an event of this type now. Asked before every event, never kept. */
+        default boolean heard(String type) {
+            return true;
+        }
     }
 
     private final Knowledge knowledge;
@@ -71,6 +76,7 @@ public final class BusEvents implements Listener {
 
     @Override
     public void knowledgeChanged(String player, String subject, String fact, String change, String display) {
+        if (!sink.heard(CHANGED)) return;
         Map<String, Object> m = Obj.object();
         m.put("player", player);
         m.put("subject", subject);
@@ -89,6 +95,7 @@ public final class BusEvents implements Listener {
 
     @Override
     public void unknownCreated(String player, String subject, String hintKey) {
+        if (!sink.heard(UNKNOWN)) return;
         Map<String, Object> m = Obj.object();
         m.put("player", player);
         m.put("subject", subject);
@@ -98,6 +105,7 @@ public final class BusEvents implements Listener {
 
     @Override
     public void collectionRevealed(String player, String set, boolean totalRevealed) {
+        if (!sink.heard(REVEALED)) return;
         Map<String, Object> m = Obj.object();
         m.put("player", player);
         m.put("set", set);
@@ -107,6 +115,7 @@ public final class BusEvents implements Listener {
 
     @Override
     public void nameReferenceChanged(String subject, String entry, String renamed) {
+        if (!sink.heard(REFERENCE)) return;
         Map<String, Object> m = Obj.object();
         m.put("subject", subject);
         m.put("entry", entry);
@@ -115,6 +124,7 @@ public final class BusEvents implements Listener {
     }
 
     void setCompleted(String player, String set) {
+        if (!sink.heard(COMPLETED)) return;
         Map<String, Object> m = Obj.object();
         m.put("player", player);
         m.put("set", set);

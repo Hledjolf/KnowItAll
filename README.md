@@ -12,10 +12,12 @@ Every player on your Hytale server keeps **Field Notes**: what they know of the 
 
 Type `/fieldnotes`, or `/fn`. `/fn help` lists the rest. `/fn notices off` stops the small notices about new entries.
 
+Download it from [CurseForge](https://www.curseforge.com/hytale/mods/know-it-all) or [GitHub's releases](https://github.com/Hledjolf/KnowItAll/releases).
+
 ## For server owners
 
-- **Requires** [CommandDeck](https://github.com/Hledjolf/CommandDeck) 1.4.1 or later. Put both jars in your server's `mods` folder.
-- **Works together with** [Quest Generator](https://github.com/Hledjolf/QuestGenerator) (short showcase quests, which are off until you switch them on), [Mod Settings Manager](https://github.com/Hledjolf/ModSettingsManager) 1.1.0 or later (the settings in a window), and with two mods that are on the way: Proscenium (buildings and the map) and CustomAffordances (books on shelves, things learned by looking closely). None of them is needed.
+- **Requires** [CommandDeck](https://github.com/Hledjolf/CommandDeck) 1.4.3 or later, and Hytale 0.8.1. Put both jars in your server's `mods` folder.
+- **Works together with** [Quest Generator](https://github.com/Hledjolf/QuestGenerator) (short showcase quests, which are off until you switch them on), [Mod Settings Manager](https://github.com/Hledjolf/ModSettingsManager) 1.1.0 or later (the settings in a window), [CustomAffordances](https://www.curseforge.com/hytale/mods/hals-custom-affordances) (books on shelves, things learned by looking closely), and Proscenium (buildings and the map), which is on the way. None of them is needed.
 - **Where it's kept:** in a `knowitall` folder in each world's save. Notes are per player and per world, and an instance uses the notes of the world a player came from. When an update or a removed mod takes something out of the game, it's hidden from the notes and kept, in case it comes back.
 - **Settings:** about twenty, in `mods/Hledjolf_KnowItAll/config.json` and in Mod Settings Manager's window (`/modsettings KnowItAll`). Each takes effect at once, and a world can have its own with `/fieldnotes op set`.
 - **Operators** (permission `knowitall.operator`) get an Operators tab in Field Notes (every player, their notes as they see them, and this world's own settings), and `/fieldnotes op`:
