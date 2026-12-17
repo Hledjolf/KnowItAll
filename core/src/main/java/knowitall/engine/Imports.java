@@ -64,6 +64,26 @@ public final class Imports {
         return k.importFact(player, r, "encountered", true, experience()) != null;
     }
 
+    /**
+     * A creature the player was made to forget, come close to again (CONTRACT.md §12.6): met, first-hand, as the first
+     * time, notice and all. The game counts a creature met when a player comes close and gathers its memory, but never
+     * gathers one twice, and its Memories aren't taken away; so for what was forgotten, the adapter looks for itself, as
+     * near as the game does. Whether it was learned; false for one that wasn't forgotten.
+     */
+    public boolean metAgain(String player, String role) {
+        SubjectRef r = ref(Kind.CREATURE, role);
+        if (!present(r) || !forgotten(player, r)) return false;
+        return k.importFact(player, r, "encountered", true, experience()) != null;
+    }
+
+    /** Whether the player was made to forget any creature: whether {@link #metAgain} is worth looking near them for. */
+    public boolean forgotCreatures(String player) {
+        for (SubjectRef r : k.store().player(player).unlearned()) {
+            if (r.kind() == Kind.CREATURE) return true;
+        }
+        return false;
+    }
+
     /** Memories, at recording: the creature is in the world record. Every player gets {@code exists} ("known of"). */
     public boolean memoryRecorded(String player, String role) {
         SubjectRef r = ref(Kind.CREATURE, role);

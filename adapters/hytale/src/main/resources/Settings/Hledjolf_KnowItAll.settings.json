@@ -71,17 +71,6 @@
       "default": true,
       "restart": false
     },
-    "Learning.TypoAllowance": {
-      "label": "Typos allowed when a player types a line they know in chat",
-      "description": "Typing a line you know recites it to the players near you. Short lines allow fewer typos: none under 8 letters, one more for every 12.",
-      "section": "learning",
-      "type": "int",
-      "min": 0,
-      "max": 5,
-      "step": 1,
-      "default": 2,
-      "restart": false
-    },
     "Learning.ImportNativeKnowledge": {
       "label": "Count what the game already knows",
       "description": "Memories, discovered regions, learned recipes and reputation, copied into Field Notes as players play.",
@@ -206,14 +195,6 @@
       "section": "seeing",
       "type": "bool",
       "default": false,
-      "restart": false
-    },
-    "Operators.TruthLine": {
-      "label": "Show \"For operators\" lines on pages",
-      "description": "What's true of a thing, under what the player believes.",
-      "section": "operators",
-      "type": "bool",
-      "default": true,
       "restart": false
     },
     "Operators.ForgetNeedsConfirm": {

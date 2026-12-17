@@ -192,7 +192,6 @@ public final class FieldNotes {
     public void applySettings() {
         Songs s = k.songs();
         if (s != null) {
-            s.typoAllowance = settings.integer(Settings.TYPOS);
             s.hearingsToLearn = settings.isSet(Settings.HEARINGS_TO_LEARN) ? Integer.valueOf(settings.integer(Settings.HEARINGS_TO_LEARN)) : null;
             s.firstWords = settings.isSet(Settings.FIRST_WORDS) ? Integer.valueOf(settings.integer(Settings.FIRST_WORDS)) : null;
             s.trustedBooksAtOnce = settings.isSet(Settings.TRUSTED_BOOKS) ? Boolean.valueOf(settings.bool(Settings.TRUSTED_BOOKS)) : null;
@@ -229,7 +228,8 @@ public final class FieldNotes {
             case BOOK:
                 return Tab.MATERIALS;
             case CREATURE:
-                return Tab.CREATURES;
+                // A people's kinds are listed under their people (FIELD-NOTES-UI.md, "Creatures and Peoples").
+                return people(e) != null ? Tab.PEOPLES : Tab.CREATURES;
             case PEOPLE:
                 return Tab.PEOPLES;
             case PLACE:
@@ -237,6 +237,14 @@ public final class FieldNotes {
             default:
                 return Tab.RUMOURS;
         }
+    }
+
+    /** The people a creature is one of, as far as the player knows, or null. */
+    public static SubjectRef people(Entry e) {
+        if (e.subject.kind() != Kind.CREATURE) return null;
+        Belief b = e.belief(Knowledge.MEMBER_OF);
+        SubjectRef p = b == null || !(b.value() instanceof String) ? null : SubjectRef.parse((String) b.value());
+        return p != null && p.kind() == Kind.PEOPLE ? p : null;
     }
 
     /** Every source of every belief is untrusted and second-hand: a rumour. */
@@ -257,9 +265,9 @@ public final class FieldNotes {
             String hint = e.hint == null ? "" : languageKey(e.hint) || Places.ours(e.subject) ? text(e.hint, names) : names.name(null, e.hint);
             return "??? " + hint + (Places.ours(e.subject) && Markers.where(e) == null ? ", somewhere" : "");
         }
-        // Their own name for it first, with what it's called after it: "Bear Rock, a Trork camp" (CONTRACT.md §12.7).
+        // What it's called first, and the player's own name for it after: "Kweebec Camp, which you call Bear Rock".
         String own = k.nameHistory().custom(e.player, e.subject);
-        return own == null ? itsName(e, names) : own + ", " + beneath(e, names);
+        return own == null ? itsName(e, names) : itsName(e, names) + ", which you call " + own;
     }
 
     /** What a player's own name for something is shown first over, else null. */
@@ -359,17 +367,6 @@ public final class FieldNotes {
             out.add(b.append(')').toString());
         }
         return String.join(", ", out);
-    }
-
-    /**
-     * What it's called, said after a name of the player's own: "a Kweebec camp" for one of Proscenium's places they know
-     * by what it is, else the name they know it by.
-     */
-    String beneath(Entry e, Names names) {
-        NameEntry best = k.nameHistory().best(e.player, e.subject);
-        Subject s = k.store().subject(e.subject);
-        if (best != null && s != null && Places.describedNow(best) && s.fact(Places.PHRASE) instanceof String) return (String) s.fact(Places.PHRASE);
-        return itsName(e, names);
     }
 
     /** A language key's text; anything else is text already. */
@@ -726,7 +723,7 @@ public final class FieldNotes {
     public Page page(String player, List<SubjectRef> refs, boolean operator, Names names, boolean counts) {
         SubjectRef ref = refs.get(0);
         Subject s = k.store().subject(ref);
-        boolean truth = operator && settings.bool(Settings.TRUTH_LINE);
+        boolean truth = operator; // an operator's window can show the page as the player sees it instead (NotesWindow)
         counts &= settings.bool(Settings.COUNTS_ON_INSPECT);
         if (s == null || s.status() != SubjectStatus.PRESENT) {
             List<String> body = new ArrayList<>();
@@ -754,11 +751,16 @@ public final class FieldNotes {
             title = rowName(e, names);
             body.add("You've heard of it, but don't know what it is.");
             if (e.hintSource != null) body.add("Heard from: " + sourceText(e.hintSource, names) + ".");
+            // What a place you've only heard of is like, as you heard it: whether it's lived in, and by whom.
+            for (String f : Places.ours(ref) ? Places.TOLD : new String[0]) {
+                Belief b = e.belief(f);
+                if (b != null && !b.said().isEmpty()) body.add(factLabel(f) + ":", " " + factText(f, b, s, names));
+            }
         } else {
             if (e.identity == Identity.UNIDENTIFIED && truth) body.add(OPERATORS, " the player sees only " + rowName(e, names) + ".");
-            else title = ownName(e) != null ? ownName(e) : itsName(e, names);
+            else title = itsName(e, names);
             if (e.identity == Identity.KNOWN) nameLines(player, ref, Arrays.asList(title, itsName(e, names)), operator, body, names);
-            if (ownName(e) != null) under = beneath(e, names);
+            if (ownName(e) != null) under = "You call it " + ownName(e);
             if (ref.kind() == Kind.PLACE && refs.size() > 1) {
                 List<String> also = new ArrayList<>();
                 for (SubjectRef r : refs.subList(1, refs.size())) also.add(rowName(k.store().player(player).entry(r), names));
@@ -824,7 +826,7 @@ public final class FieldNotes {
         }
     }
 
-    /** What a people is part of, and who the player knows to be one of them: creatures, and peoples within it. */
+    /** What a people is part of, and who the player knows to be one of them: its kinds, met or told of, and peoples within it. */
     private void peopleLines(String player, Subject people, boolean operator, Body body, Names names) {
         Entry over = people.parent == null ? null : k.store().player(player).entry(people.parent);
         if (over != null && over.identity == Identity.KNOWN && visible(over, operator)) body.add("Part of:", " " + name(people.parent, names));
@@ -840,7 +842,7 @@ public final class FieldNotes {
             if (n != null && !in.contains(n)) in.add(n); // many roles go by one name
         }
         if (!peoples.isEmpty()) body.add("Among them:", " " + join(peoples));
-        if (!creatures.isEmpty()) body.add("You've met:", " " + join(creatures));
+        if (!creatures.isEmpty()) body.add("Kinds:", " " + join(creatures));
     }
 
     private static boolean surer(Belief a, Belief b) {
@@ -1094,8 +1096,10 @@ public final class FieldNotes {
     }
 
     private void sources(String player, SubjectRef ref, Names names, Body body, boolean counts) {
+        List<KnownSource> known = new ArrayList<>(k.knownSources(player, ref.text()));
+        Collections.sort(known, (a, b) -> Integer.compare(sourceKind(a.action), sourceKind(b.action))); // stable: each kind as it was
         List<String> from = new ArrayList<>();
-        for (KnownSource x : k.knownSources(player, ref.text())) {
+        for (KnownSource x : known) {
             SubjectRef f = SubjectRef.parse(x.from);
             String line = (f == null ? x.from : name(f, names)) + " (" + doing(x.action) + ", " + (counts ? odds(x) : word(x)) + ")";
             if (!from.contains(line)) from.add(line);
@@ -1115,6 +1119,34 @@ public final class FieldNotes {
 
     /** Each source's line under "Comes from:" starts with this. */
     public static final String SOURCE = "   - ";
+
+    /** The kinds of source, in the order "Comes from:" lists them. */
+    static final String[][] SOURCE_KINDS = {
+        // gathered: broken, cut, picked, farmed
+        {"break", "soft", "harvest", "farm", "gather", "mine", "chop", "pick", "fish", "shear"},
+        // hunted: what creatures leave
+        {"kill", "hunt", "butcher", "skin"},
+        // found: chests and other containers, shelves
+        {"open", "affordance", "search", "loot", "browse"},
+        // made: crafted, processed, salvaged
+        {"craft", "process", "salvage", "recycle", "cook", "smelt", "brew"},
+    };
+
+    /**
+     * Where an action puts a source: gathered, hunted, found, made, and last what's given (a trade, a reward, a gift,
+     * another mod's report), with anything not named here. "break:Tool_Hatchet" is breaking.
+     */
+    public static int sourceKind(String action) {
+        if (action == null) return SOURCE_KINDS.length;
+        int c = action.indexOf(':');
+        String verb = c < 0 ? action : action.substring(0, c);
+        for (int i = 0; i < SOURCE_KINDS.length; i++) {
+            for (String v : SOURCE_KINDS[i]) {
+                if (v.equals(verb)) return i;
+            }
+        }
+        return SOURCE_KINDS.length;
+    }
 
     static String join(List<String> l) {
         StringBuilder b = new StringBuilder();
@@ -1332,7 +1364,7 @@ public final class FieldNotes {
         return "In your notes, " + itsName(e, names) + " is now " + mine + ". Only you see that name.";
     }
 
-    /** One setting as an operator reads it: "Learning.TypoAllowance: 3 (this world's; the server's is 2)". */
+    /** One setting as an operator reads it: "Seeing.OwnNameLength: 40 (this world's; the server's is 32)". */
     public String settingLine(Setting s) {
         String from = settings.from(s.key);
         if (from.equals("default") && s.overridesMods) return "  " + s.key + ": each mod's own";

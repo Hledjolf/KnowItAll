@@ -1,0 +1,108 @@
+{
+  "format": "questgenerator.quests",
+  "format_version": "1.1",
+  "kind": "quest",
+  "id": "showcase-whats-new-1-0-2",
+  "type": "side",
+  "title": "knowitall.quest.new102.title",
+  "summary": "knowitall.quest.new102.summary",
+  "zone": 1,
+  "band": "errand",
+  "showcase": {
+    "kind": "whats_new",
+    "version": "1.0.2"
+  },
+  "scope": {
+    "progress": "personal"
+  },
+  "availability": {
+    "start": "offer",
+    "repeat": "always"
+  },
+  "steps": [
+    {
+      "id": "notice",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "fact": "encountered"
+          },
+          "show": "knowitall.quest.new102.notice.show",
+          "hint": "knowitall.quest.new102.notice.hint"
+        }
+      ]
+    },
+    {
+      "id": "creatures",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "creature",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.new102.creatures.show",
+          "hint": "knowitall.quest.new102.creatures.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "notice",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "peoples",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "people",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.new102.peoples.show",
+          "hint": "knowitall.quest.new102.peoples.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "creatures",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "sources",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "item",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.new102.sources.show",
+          "hint": "knowitall.quest.new102.sources.hint"
+        }
+      ],
+      "requires": {
+        "type": "step",
+        "step": "peoples",
+        "is": "complete"
+      }
+    },
+    {
+      "id": "done",
+      "requires": {
+        "type": "step",
+        "step": "sources",
+        "is": "complete"
+      },
+      "terminal": "complete",
+      "journal": "knowitall.quest.new102.done"
+    }
+  ]
+}

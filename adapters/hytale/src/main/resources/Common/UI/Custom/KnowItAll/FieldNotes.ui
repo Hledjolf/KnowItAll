@@ -82,6 +82,18 @@ $C.@Container {
           Style: (FontSize: 13, TextColor: #878e9c, VerticalAlignment: Center);
         }
 
+        // The Creatures tab: by type, or A to Z, as the player chooses.
+        Group #SortBox {
+          Visible: false;
+          LayoutMode: Left;
+          Anchor: (Height: 32, Bottom: 4);
+
+          $C.@SmallSecondaryTextButton #Sort {
+            @Text = "List A to Z";
+            @Anchor = (Width: 150);
+          }
+        }
+
         // Materials: mini-icons, half the game's slot size, with a tooltip each (IconRow.ui, Icon.ui).
         Group #GridBox {
           Visible: false;
@@ -245,6 +257,18 @@ $C.@Container {
           $C.@SmallSecondaryTextButton #Counts {
             @Text = "Counts";
             @Anchor = (Width: 130);
+          }
+        }
+
+        // An operator's page with the truth on it, or as the player sees it.
+        Group #ViewAsBox {
+          Visible: false;
+          LayoutMode: Left;
+          Anchor: (Height: 32, Bottom: 8);
+
+          $C.@SmallSecondaryTextButton #ViewAs {
+            @Text = "As the player sees it";
+            @Anchor = (Width: 210);
           }
         }
 

@@ -21,9 +21,9 @@ import knowitall.model.Subject;
  * of them. A speaker sings only lines they know and hums the rest, which teaches nothing; an NPC knows every line and
  * every tune. <b>Only someone who knows a tune can teach it</b> (2026-12-04): a player who has only read the words
  * recites them, which teaches the words.
- * <p>Within one recital each listener hears a line once, however often it repeats, so singing a carol through twice
- * teaches a newcomer at two hearings per line. A listener who hears every line of a verse in one recital learns the
- * tunes of the sets that hold it, as far as the speaker knows them ({@code learnBy: hear-whole-verse}).
+ * <p>Every time a line is sung counts as a hearing, also a repeat within one recital: a chorus sung three times in
+ * one performance is heard three times. A listener who hears every line of a verse in one recital learns the tunes of
+ * the sets that hold it, as far as the speaker knows them ({@code learnBy: hear-whole-verse}).
  */
 public final class Recital {
     /**
@@ -172,7 +172,8 @@ public final class Recital {
                 mine = new HashSet<>();
                 heard.put(p, mine);
             }
-            if (mine.add(l.line)) songs.hear(p, l.line, from);
+            mine.add(l.line);
+            songs.hear(p, l.line, from);
             if (verseEnds) wholeVerse(p, l.verse, mine, from);
         }
         return l;

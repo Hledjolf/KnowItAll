@@ -139,6 +139,8 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
         events.addEventBinding(CustomUIEventBindingType.ValueChanged, "#Search", EventData.of("Action", "search").append("@Search", "#Search.Value"), false);
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Sing", EventData.of("Action", "sing"), false);
         events.addEventBinding(CustomUIEventBindingType.Activating, "#Counts", EventData.of("Action", "counts"), false);
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#Sort", EventData.of("Action", "order"), false);
+        events.addEventBinding(CustomUIEventBindingType.Activating, "#ViewAs", EventData.of("Action", "viewas"), false);
         events.addEventBinding(CustomUIEventBindingType.Activating, "#PageBack", EventData.of("Action", "page").append("By", "-1"), false);
         events.addEventBinding(CustomUIEventBindingType.Activating, "#PageOn", EventData.of("Action", "page").append("By", "1"), false);
         events.addEventBinding(CustomUIEventBindingType.Activating, "#MarkThis", EventData.of("Action", "markthis"), false);
@@ -191,6 +193,12 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
                 }
                 case "counts":
                     window.toggleCounts();
+                    break;
+                case "order":
+                    window.toggleOrder();
+                    break;
+                case "viewas":
+                    window.toggleAsPlayer();
                     break;
                 case "page":
                     window.turn(Obj.str(data, "By", "1").startsWith("-") ? -1 : 1);
@@ -349,6 +357,10 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
             ev.addEventBinding(CustomUIEventBindingType.Activating, "#OpRows[" + i + "] #Leave", EventData.of("Action", "opclear").append("Key", v.opRows.get(i)[1]), false);
         }
         cmd.set("#Count.Text", v.count);
+        cmd.set("#SortBox.Visible", v.sortable && !v.opsOpen);
+        cmd.set("#Sort.Text", v.byType ? "List A to Z" : "List by type");
+        cmd.set("#ViewAsBox.Visible", v.canViewAs);
+        cmd.set("#ViewAs.Text", v.asPlayer ? "With the truth" : "As the player sees it");
         cmd.set("#GridBox.Visible", v.grid);
         cmd.set("#List.Visible", !v.grid);
         grid.draw(cmd, ev, v.cells);

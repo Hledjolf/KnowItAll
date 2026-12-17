@@ -6,7 +6,9 @@ import com.hypixel.hytale.builtin.adventure.memories.memories.Memory;
 import com.hypixel.hytale.builtin.adventure.memories.memories.npc.NPCMemory;
 import com.hypixel.hytale.component.Ref;
 import com.hypixel.hytale.component.Store;
+import com.hypixel.hytale.component.spatial.SpatialResource;
 import com.hypixel.hytale.component.system.tick.TickingSystem;
+import com.hypixel.hytale.protocol.GameMode;
 import com.hypixel.hytale.protocol.packets.interface_.NotificationStyle;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.asset.type.item.config.CraftingRecipe;
@@ -20,6 +22,9 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.WorldMapTracker;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.NotificationUtil;
+import com.hypixel.hytale.server.npc.NPCPlugin;
+import com.hypixel.hytale.server.npc.components.NPCComponent;
+import com.hypixel.hytale.server.npc.role.Role;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -47,7 +52,8 @@ import knowitall.notes.Toasts;
  * <li><b>Reputation:</b> {@code standing} on the {@code people} subject.</li>
  * </ul>
  * What an operator made a player forget isn't given back by the game's old record, only by what happens from then on
- * ({@link Imports}); a region is then learned again by walking into it. The game forgets such a region too, once the
+ * ({@link Imports}); a region is then learned again by walking into it, and a creature by coming close to one, as near
+ * as the game gathers a memory, since the game never gathers one twice. The game forgets such a region too, once the
  * player is out of it ({@code WorldMapTracker.undiscoverZones}), so that walking in is a discovery again, with the game's
  * own title. It's left while they stand in it, because the game would find it again at once.
  * Each import is safe to repeat, so the first poll after a restart, or after KnowItAll is installed, catches up.
@@ -61,6 +67,9 @@ final class Natives {
     private final Map<String, Map<String, Seen>> seen = new HashMap<>();
     private final Map<String, Long> lastPoll = new HashMap<>();
     private boolean memoriesWarned;
+    private boolean nearWarned;
+    /** How close the game gathers a creature's memory, in blocks ({@code NPCMemoryProvider.DEFAULT_RADIUS}). */
+    static final double NEAR = 10;
 
     static final class Seen {
         Set<String> gathered = new HashSet<>();
@@ -166,6 +175,10 @@ final class Natives {
                     if (im.memoryGathered(id, role, !sn.first)) wk.notes.toasts.announced(id, knowitall.id.SubjectRef.parse("creature:" + role));
                 }
                 sn.gathered = gathered;
+                // A creature they were made to forget, met again: the game won't gather its memory twice, so look ourselves.
+                if (game && im.forgotCreatures(id) && player != null && player.getGameMode() == GameMode.Adventure) {
+                    for (String role : near(s, ref)) im.metAgain(id, role);
+                }
                 if (game && recorded != null && recorded.size() != sn.recorded) {
                     for (String role : recorded) im.memoryRecorded(id, role);
                     sn.recorded = recorded.size();
@@ -222,6 +235,32 @@ final class Natives {
             if (at != null && at.getPosition() != null) plugin.scenery().guide(w, id, at.getPosition().x, at.getPosition().y, at.getPosition().z);
         }
         bySeen.keySet().retainAll(online);
+    }
+
+    /**
+     * The creatures near a player that the game counts as met by coming close (it gathers their memory then), by the
+     * name it gives their memory. Empty when the game's creatures can't be read.
+     */
+    private Set<String> near(Store<EntityStore> s, Ref<EntityStore> player) {
+        Set<String> out = new HashSet<>();
+        try {
+            TransformComponent t = s.getComponent(player, TransformComponent.getComponentType());
+            if (t == null || t.getPosition() == null) return out;
+            SpatialResource<Ref<EntityStore>, EntityStore> npcs = s.getResource(NPCPlugin.get().getNpcSpatialResource());
+            List<Ref<EntityStore>> found = new ArrayList<>();
+            npcs.getSpatialStructure().collect(t.getPosition(), NEAR, found);
+            for (Ref<EntityStore> r : found) {
+                NPCComponent npc = r == null || !r.isValid() ? null : s.getComponent(r, NPCComponent.getComponentType());
+                Role role = npc == null ? null : npc.getRole();
+                if (role == null || !role.isMemory() || role.getMemoriesUnlockedBy() != Role.MemoriesUnlockMethod.Proximity) continue;
+                String named = role.getMemoriesNameOverride();
+                out.add(named != null && !named.isEmpty() ? named : npc.getRoleName());
+            }
+        } catch (RuntimeException | LinkageError e) {
+            if (!nearWarned) plugin.warn("creatures near a player can't be read, so a forgotten one isn't met again by coming close: " + e);
+            nearWarned = true;
+        }
+        return out;
     }
 
     /** The region the game has them in, or null. */

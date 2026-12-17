@@ -57,6 +57,11 @@ public final class Knowledge implements KnowItAll {
     static final String SOURCE_FACT = "source:";
     /** The people a creature belongs to ({@code people:...}): true from the catalogue, and believed once the player meets one. */
     public static final String MEMBER_OF = "member_of";
+    /**
+     * A creature's heading on the Creatures tab (FIELD-NOTES-UI.md, "Creatures and Peoples"): the game's own grouping of its
+     * role, from the folder its role file is in, or what a sidecar gives a creature of its own.
+     */
+    public static final String HEADING = "heading";
 
     private final Store store;
     private final Catalogue catalogue;
@@ -1163,6 +1168,7 @@ public final class Knowledge implements KnowItAll {
 
     /** {@link #learnAs} for any fact as it is: a name's bookkeeping is {@link NameHistory}'s. */
     String learnPlain(String player, SubjectRef ref, String fact, Object value, Source s) {
+        value = Places.told(this, ref, fact, value); // a place's state and holder, in the words a visit uses
         Subject subject = store.subject(ref);
         PlayerKnowledge k = store.player(player);
         Entry e = k.entry(ref);
@@ -1208,12 +1214,17 @@ public final class Knowledge implements KnowItAll {
     }
 
     /**
-     * Meeting a Trork is meeting the Trorks (CONTRACT.md §12.3a): what a player finds out of a creature themselves, that it
-     * exists, attacks or leaves something behind, they know of its people from then on, and that it's one of them.
+     * Knowing of a Trork is knowing of the Trorks (CONTRACT.md §12.3a: know it from the name): however a
+     * player comes to know a creature by name, met or told (a book, a rumour, a teacher, the world's record), they know
+     * of its people from then on, and that it's one of them. What they find out themselves, that it exists, attacks or
+     * leaves something behind, they know of the people first-hand; told of it, they know the people exists, from the
+     * same source.
      */
     private void toItsPeople(String player, SubjectRef ref, String fact, Object value, Source s) {
-        if (ref.kind() != Kind.CREATURE || s.type != SourceType.EXPERIENCE || !Boolean.TRUE.equals(value)) return;
-        if (!fact.equals("encountered") && !fact.equals("hostile") && !fact.equals("lootable")) return;
+        if (ref.kind() != Kind.CREATURE || fact.equals(MEMBER_OF) || fact.startsWith(NameHistory.FACT)) return;
+        boolean seen = s.type == SourceType.EXPERIENCE;
+        if (seen && (!Boolean.TRUE.equals(value) || (!fact.equals("encountered") && !fact.equals("hostile") && !fact.equals("lootable")))) return;
+        String what = seen ? fact : "exists";
         Subject c = store.subject(ref);
         Object of = c == null || c.display != Display.JOURNAL ? null : c.fact(MEMBER_OF);
         SubjectRef people = of instanceof String ? SubjectRef.parse((String) of) : null;
@@ -1222,8 +1233,8 @@ public final class Knowledge implements KnowItAll {
         if (e == null || e.identity != Identity.KNOWN) return;
         if (e.belief(MEMBER_OF) == null) importFact(player, ref, MEMBER_OF, of, s);
         Entry p = store.player(player).entry(people);
-        Belief b = p == null ? null : p.belief(fact);
-        if (b == null || !truthy(b.value())) importFact(player, people, fact, true, s);
+        Belief b = p == null ? null : p.belief(what);
+        if (b == null || !truthy(b.value())) importFact(player, people, what, true, s);
     }
 
     /**
@@ -1238,6 +1249,7 @@ public final class Knowledge implements KnowItAll {
 
     /** {@link #importFact} for any fact as it is. */
     String importPlain(String player, SubjectRef ref, String fact, Object value, Source s) {
+        value = Places.told(this, ref, fact, value);
         Subject subject = store.subject(ref);
         PlayerKnowledge k = store.player(player);
         Entry e = k.entry(ref);

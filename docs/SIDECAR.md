@@ -197,6 +197,8 @@ Things that exist only as knowledge: a people, a place in a story, a line of a s
 | `tags` | no | For lore only, as for books |
 | `nameHistory` | no | Every name it has had (format 1.2), below |
 
+**A creature's heading on the Creatures tab** is the folder its role file is in under `Server/NPC/Roles` (under `Creature`, the folder below it), for the game's creatures and a mod's alike: a mod's own roles go where it puts them. A creature that's one of a people is listed under its people, on the Peoples tab, instead.
+
 **Something true of a thing that isn't yours** is written another way, and only with facts your mod declares, and names you give it:
 
 ```json
@@ -220,7 +222,7 @@ A place can be called several things at once, and keeps every name it has had:
 - **On a thing that isn't yours,** only `given` names, with ids nobody else has used there.
 - **Players learn names one at a time,** as the fact `name` valued by an `id`: a book can teach `{ "subject": "place:old_keep", "fact": "name", "value": "n1" }`, and seeing a place for themselves teaches its current described names. Their notes show only the names they know: a player who knew it as Varn Keep and is told it's now Trork Hold reads "Formerly: Varn Keep, until it was conquered".
 
-**The common peoples are there already:** `people:Hledjolf:KnowItAll/common_trork`, and the same with `goblin`, `kweebec`, `feran`, `outlander`, `scarak` and `human`. Make one the `parent` of a people of yours, and the two show on each other's pages.
+**The common peoples are there already:** `people:Hledjolf:KnowItAll/common_trork`, and the same with `goblin`, `kweebec`, `feran`, `outlander`, `scarak`, `human` and `klops`. Make one the `parent` of a people of yours, and the two show on each other's pages.
 
 ## `facts`
 
@@ -247,7 +249,7 @@ A ??? is something a player has heard of and can't name. They see only its hint,
 
 ## `learning`: lore and songs
 
-A rhyme is lines of `lore` in a set. A song is verses, which are sets of lines, and a `tune`, in a set of their own. Players learn lines by reading them, and by hearing them from somebody who knows them: `/fieldnotes sing`, the Sing button, or typing a line they know in chat.
+A rhyme is lines of `lore` in a set. A song is verses, which are sets of lines, and a `tune`, in a set of their own. Players learn lines by reading them, and by hearing them sung by somebody who knows them: `/fieldnotes sing`, the Sing button, or another mod's `recite`. A line typed in chat teaches nobody.
 
 | Field | Default | What it does |
 | --- | --- | --- |

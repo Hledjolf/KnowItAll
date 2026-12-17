@@ -143,9 +143,9 @@ public final class Commands {
                 op("set", "[<setting> [<value> | default]]", "This world's own settings: list them, read one, or set one")
                     .describe("With nothing after it, lists every setting with its value in this world. A world's own value wins "
                         + "over the server's `config.json`, and `default` takes it away again. A change takes effect at once.")
-                    .arg("setting", "string", false, "A setting's name, such as Toasts or TypoAllowance")
+                    .arg("setting", "string", false, "A setting's name, such as Toasts or OwnNameLength")
                     .arg("value", "string", false, "Its new value in this world, or `default` for the server's")
-                    .examples("/fn op set", "/fn op set Toasts off", "/fn op set TypoAllowance 3", "/fn op set TypoAllowance default"),
+                    .examples("/fn op set", "/fn op set Toasts off", "/fn op set OwnNameLength 40", "/fn op set OwnNameLength default"),
                 op("givebook", "<player> <book>", "Gives a player a book, as an item")
                     .describe("The book's id, such as `book:<mod>/<id>`; `book:` may be left off. A wrong id lists the books there are."),
                 op("grant", "<player> <subject> <fact> [value]", "Gives a player a belief, with an operator as its source")

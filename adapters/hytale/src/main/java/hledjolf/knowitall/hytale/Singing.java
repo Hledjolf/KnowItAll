@@ -6,7 +6,6 @@ import com.hypixel.hytale.server.core.HytaleServer;
 import com.hypixel.hytale.server.core.Message;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.nameplate.Nameplate;
-import com.hypixel.hytale.server.core.event.events.player.PlayerChatEvent;
 import com.hypixel.hytale.server.core.modules.entity.component.TransformComponent;
 import com.hypixel.hytale.server.core.universe.PlayerRef;
 import com.hypixel.hytale.server.core.universe.world.World;
@@ -30,9 +29,9 @@ import org.joml.Vector3d;
 
 /**
  * Singing on Hytale (LORE-AND-SONGS.md §5, CONTRACT.md §10): recitals, a line about every 3 s to everyone within the
- * radius, paced by a light job on CommandDeck's work slicer (one check per tick; a line when its time comes); and
- * chat lines matched against the lines the typist knows. The rules are core ({@link Songs}, {@link Recital}); this
- * finds speakers, positions and listeners, and shows the lines.
+ * radius, paced by a light job on CommandDeck's work slicer (one check per tick; a line when its time comes). A line
+ * typed in chat teaches nobody: lines are taught by singing them, by books and scraps, and by other mods' calls. The
+ * rules are core ({@link Songs}, {@link Recital}); this finds speakers, positions and listeners, and shows the lines.
  */
 final class Singing {
     /** How often a recital paced by a timer (without CommandDeck's slicer) looks whether its next line is due. */
@@ -47,17 +46,6 @@ final class Singing {
 
     Singing(KnowItAllPlugin plugin) {
         this.plugin = plugin;
-    }
-
-    void register() {
-        plugin.getEventRegistry().<String, PlayerChatEvent>registerAsyncGlobal(PlayerChatEvent.class, f -> f.thenApply(e -> {
-            try {
-                if (!e.isCancelled()) chat(e.getSender(), e.getContent());
-            } catch (RuntimeException ex) {
-                plugin.warn("chat line: " + ex);
-            }
-            return e;
-        }));
     }
 
     /** A recital under way: its core state, its speaker, and how it's paced. */
@@ -202,10 +190,6 @@ final class Singing {
         return key == null ? null : FieldNotesCommand.name(null, key);
     }
 
-    static Songs.Texts texts() {
-        return key -> FieldNotesCommand.name(null, key);
-    }
-
     private static String speakerName(Store<EntityStore> store, Ref<EntityStore> ref, boolean isPlayer) {
         if (isPlayer) {
             PlayerRef p = store.getComponent(ref, PlayerRef.getComponentType());
@@ -245,27 +229,6 @@ final class Singing {
             if (dx * dx + dy * dy + dz * dz <= r2) out.add(p);
         }
         return out;
-    }
-
-    /** A chat message: if it's a line the sender knows, it's said aloud. Typed or pasted text never teaches one they don't. */
-    private void chat(PlayerRef sender, String content) {
-        if (sender == null || content == null || content.length() < 4 || content.startsWith("/")) return;
-        Ref<EntityStore> ref = sender.getReference();
-        if (ref == null || !ref.isValid()) return;
-        World w = ref.getStore().getExternalData().getWorld();
-        if (w == null) return;
-        w.execute(() -> {
-            WorldKnowledge wk = plugin.of(w, sender.getUuid().toString());
-            if (wk == null) return;
-            Vector3d at = position(w, sender.getUuid());
-            if (at == null) return;
-            List<String> ids = new ArrayList<>();
-            for (PlayerRef p : near(w, at, wk.settings().integer(knowitall.settings.Settings.RADIUS))) ids.add(p.getUuid().toString());
-            synchronized (plugin.core) {
-                SubjectRef line = wk.songs.match(sender.getUuid().toString(), content, texts());
-                if (line != null) wk.songs.said(sender.getUuid().toString(), line, ids);
-            }
-        });
     }
 
     /** Stops every recital (shutdown). */

@@ -38,8 +38,10 @@ public final class Places {
     public static final String NAME = OWNER + "/name";
     /** The name as a sentence first says it: "a Kweebec camp". */
     public static final String PHRASE = OWNER + "/phrase";
-    static final String STATE = OWNER + "/state";
-    static final String HELD_BY = OWNER + "/held_by";
+    public static final String STATE = OWNER + "/state";
+    public static final String HELD_BY = OWNER + "/held_by";
+    /** What a player can be told of a place they haven't been to, and see on its page while it's a ???. */
+    public static final String[] TOLD = {STATE, HELD_BY};
     static final String INSIDE = OWNER + "/inside";
     /** True for a place below ground: a cave, a crypt, a buried ruin. Field Notes lists those apart. */
     public static final String UNDERGROUND = OWNER + "/underground";
@@ -351,8 +353,46 @@ public final class Places {
     // ------------------------------------------------------------------ words
 
     private Object holder(String faction) {
-        SubjectRef people = SubjectRef.parse("people:" + faction);
-        return people != null && k.store().subject(people) != null ? people.text() : words(faction);
+        return holder(k, faction);
+    }
+
+    /**
+     * Who holds a place, as notes keep it: the people of that name, else the common people of it ("trork" is the Common
+     * Trorks), else the faction in words. A people's own reference stays itself.
+     */
+    static Object holder(Knowledge k, String faction) {
+        String f = faction.trim();
+        SubjectRef asIs = SubjectRef.parse(f);
+        if (asIs != null && asIs.kind() == Kind.PEOPLE) return asIs.text();
+        for (String id : new String[] {"people:" + f, "people:" + Knowledge.SELF + "/common_" + words(f).replace(' ', '_').toLowerCase(java.util.Locale.ROOT)}) {
+            SubjectRef people = SubjectRef.parse(id);
+            if (people != null && k.store().subject(people) != null) return people.text();
+        }
+        return words(f);
+    }
+
+    /**
+     * Whether a place is lived in, and by whom, as somebody tells it (a questgiver, a bartender, a rumour, a book): put the
+     * way a visit puts it, so that what was said and what is seen agree. A state is a list of Proscenium's flags
+     * ("inhabited", "proscenium:cleared") or plain words, or one of them; a holder a people's reference or a faction's id.
+     * Anything else, of these or of any other fact, is kept as it was said.
+     */
+    public static Object told(Knowledge k, SubjectRef ref, String fact, Object value) {
+        if (!ours(ref)) return value;
+        if (fact.equals(STATE)) {
+            List<String> flags = new ArrayList<>();
+            if (value instanceof String) flags.add(((String) value).trim().toLowerCase(java.util.Locale.ROOT));
+            else if (!(value instanceof List)) return value;
+            else {
+                for (Object o : (List<?>) value) {
+                    if (!(o instanceof String)) return value;
+                    flags.add(((String) o).trim().toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+            return list(flags);
+        }
+        if (fact.equals(HELD_BY) && value instanceof String && !((String) value).trim().isEmpty()) return holder(k, (String) value);
+        return value;
     }
 
     private static List<Object> list(List<String> flags) {

@@ -229,10 +229,12 @@ final class HytaleCatalogue implements CatalogueSource {
             SubjectRef ref = ref(Kind.CREATURE, name);
             if (ref == null) continue;
             String origin = GAME;
+            String heading = null;
             try {
                 BuilderInfo info = npc.getRoleBuilderInfo(npc.getIndex(name));
                 AssetPack pack = info == null || info.getPath() == null ? null : AssetModule.get().findAssetPackForPath(info.getPath());
                 origin = origin(pack == null ? null : pack.getName(), base);
+                heading = info == null ? null : heading(info.getPath());
             } catch (Throwable ignored) {
             }
             String key = null;
@@ -244,8 +246,32 @@ final class HytaleCatalogue implements CatalogueSource {
             String loot = display.text(name, "DropList");
             if (loot != null && lists.containsKey(loot)) routes.add(new Route(ref, "kill", loot, null, 1, null));
             String people = peoples.get(name);
-            items.add(new CatalogueItem(ref, origin, key, people == null ? null : fact(Knowledge.MEMBER_OF, people)));
+            Map<String, Object> facts = new TreeMap<>();
+            if (people != null) facts.put(Knowledge.MEMBER_OF, people);
+            if (heading != null) facts.put(Knowledge.HEADING, heading);
+            items.add(new CatalogueItem(ref, origin, key, facts.isEmpty() ? null : facts));
         }
+    }
+
+    /**
+     * A creature's heading on the Creatures tab: the game's own grouping of its role, the folder its file is in under
+     * {@code Server/NPC/Roles}. {@code Creature} holds most animals, so there its subfolder is the heading (Livestock,
+     * Critter, Vermin...); elsewhere the top folder is (Undead, Void, Aquatic, Avian...). A mod's roles take theirs the
+     * same way, from where they put them. Null for the game's own test and template folders, and outside Roles.
+     */
+    static String heading(java.nio.file.Path file) {
+        if (file == null) return null;
+        List<String> parts = new ArrayList<>();
+        for (java.nio.file.Path p : file) parts.add(p.toString());
+        int at = -1;
+        for (int i = 0; i + 1 < parts.size(); i++) {
+            if (parts.get(i).equalsIgnoreCase("Roles") && i > 0 && parts.get(i - 1).equalsIgnoreCase("NPC")) at = i + 1;
+        }
+        if (at < 0 || at >= parts.size() - 1) return null; // a role right in Roles has no folder
+        String top = parts.get(at);
+        if (top.startsWith("_")) return null;
+        String folder = top.equalsIgnoreCase("Creature") && at + 1 < parts.size() - 1 ? parts.get(at + 1) : top;
+        return folder.replace('_', ' ').trim();
     }
 
     private SubjectRef ref(Kind kind, String id) {

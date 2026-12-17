@@ -37,6 +37,11 @@
       "id": "common_human",
       "kind": "people",
       "names": "knowitall.people.common_human"
+    },
+    {
+      "id": "common_klops",
+      "kind": "people",
+      "names": "knowitall.people.common_klops"
     }
   ]
 }

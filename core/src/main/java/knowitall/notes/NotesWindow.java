@@ -128,6 +128,12 @@ public final class NotesWindow {
         public boolean grid;
         public final List<Cell> cells = new ArrayList<>();
         public final List<Row> rows = new ArrayList<>();
+        /** An operator's switch: their window as the player sees it, with no truth on it, and whether it's on. */
+        public boolean canViewAs;
+        public boolean asPlayer;
+        /** The Creatures tab's switch between "by type" and "A to Z" shows, and which it's on. */
+        public boolean sortable;
+        public boolean byType;
         public String count = "";
         public String heading = "";
         public String meta = "";
@@ -278,9 +284,9 @@ public final class NotesWindow {
         if (key == null || (ref == null && !key.startsWith(Markers.GROUP))) return;
         if (ref != null) {
             Entry e = k.store().player(player).entry(ref);
-            if (e == null || !FieldNotes.visible(e, operator)) return;
+            if (e == null || !FieldNotes.visible(e, sees())) return;
         }
-        if (all) notes.markers.toggleGroup(player, key, operator);
+        if (all) notes.markers.toggleGroup(player, key, sees());
         else if (ref != null) notes.markers.toggle(player, ref);
     }
 
@@ -334,7 +340,7 @@ public final class NotesWindow {
         SubjectRef ref = SubjectRef.parse(subjectText);
         if (ref == null) return;
         Entry e = k.store().player(player).entry(ref);
-        if (e == null || !FieldNotes.visible(e, operator)) {
+        if (e == null || !FieldNotes.visible(e, sees())) {
             // A collection member the player knows nothing of can't be selected.
             return;
         }
@@ -504,7 +510,7 @@ public final class NotesWindow {
     private List<Group> groups(FieldNotes.Names names, Icons icons) {
         List<Group> out = new ArrayList<>();
         Map<String, List<Group>> alike = new TreeMap<>();
-        for (Entry e : notes.rows(player, Tab.MATERIALS, operator)) {
+        for (Entry e : notes.rows(player, Tab.MATERIALS, sees())) {
             String icon = icons.itemFor(e.subject);
             String name = notes.rowName(e, names);
             List<Group> same = alike.computeIfAbsent(name + "\n" + icon, x -> new ArrayList<>());
@@ -573,7 +579,7 @@ public final class NotesWindow {
         View v = new View();
         List<Group> groups = groups(names, icons);
         int[] counts = new int[Tab.values().length];
-        for (Tab t : Tab.values()) counts[t.ordinal()] = t == Tab.MATERIALS ? groups.size() : notes.rows(player, t, operator).size();
+        for (Tab t : Tab.values()) counts[t.ordinal()] = t == Tab.MATERIALS ? groups.size() : notes.rows(player, t, sees()).size();
         if (tab == null || counts[tab.ordinal()] == 0) {
             for (Tab t : Tab.values()) {
                 if (counts[t.ordinal()] > 0 && (tab == null || counts[tab.ordinal()] == 0)) {
@@ -589,6 +595,8 @@ public final class NotesWindow {
             v.tabs.add(new TabButton(t, t.title + (n > 0 ? " " + n : ""), n > 0 || t == tab, t == tab && !opsOpen));
         }
         v.opsTab = operator && viewer == null;
+        v.canViewAs = operator && viewer == null && !opsOpen;
+        v.asPlayer = operator && asPlayer();
         v.opsOpen = opsOpen;
         if (opsOpen) {
             operators(v, names);
@@ -599,14 +607,23 @@ public final class NotesWindow {
         v.grid = tab == Tab.MATERIALS;
         List<Entry> rows = new ArrayList<>();
         List<Group> found = new ArrayList<>();
-        Map<SubjectRef, String> labels = tab == Tab.CREATURES ? apart(notes.rows(player, tab, operator), names) : Collections.<SubjectRef, String>emptyMap();
+        Map<SubjectRef, String> labels = tab == Tab.CREATURES || tab == Tab.PEOPLES ? apart(allCreatures(), names) : Collections.<SubjectRef, String>emptyMap();
+        v.sortable = tab == Tab.CREATURES;
+        v.byType = byType();
         if (v.grid) {
             for (Group g : groups) {
                 if (q.isEmpty() || g.label.toLowerCase(Locale.ROOT).indexOf(q) >= 0) found.add(g);
             }
         } else {
             Map<SubjectRef, List<SubjectRef>> folded = tab == Tab.PLACES && !q.isEmpty() ? notes.folded(player) : Collections.<SubjectRef, List<SubjectRef>>emptyMap();
-            for (Entry e : notes.rows(player, tab, operator)) {
+            List<Entry> pool = new ArrayList<>(notes.rows(player, tab, sees()));
+            // A search on Creatures finds a people's kinds too, wherever they're listed.
+            if (tab == Tab.CREATURES && !q.isEmpty()) {
+                for (Entry e : notes.rows(player, Tab.PEOPLES, sees())) {
+                    if (e.subject.kind() == Kind.CREATURE) pool.add(e);
+                }
+            }
+            for (Entry e : pool) {
                 if (q.isEmpty() || label(e, labels, names).toLowerCase(Locale.ROOT).indexOf(q) >= 0 || foldedMatch(folded.get(e.subject), q, names)) rows.add(e);
             }
         }
@@ -635,6 +652,12 @@ public final class NotesWindow {
             List<Row> all = new ArrayList<>();
             if (tab == Tab.PLACES) {
                 places(all, rows, q, names);
+            } else if (tab == Tab.CREATURES && q.isEmpty()) {
+                creatures(all, rows, labels, names);
+            } else if (tab == Tab.PEOPLES && q.isEmpty()) {
+                peoples(all, rows, labels, names);
+            } else if (tab == Tab.CREATURES || tab == Tab.PEOPLES) {
+                for (Entry e : az(rows, labels, names)) all.add(row(e, labels, names, 0)); // a search: one plain list, A to Z
             } else {
                 List<SubjectRef> path = tab == Tab.COLLECTIONS ? path() : new ArrayList<SubjectRef>();
                 for (Entry e : rows) {
@@ -832,12 +855,131 @@ public final class NotesWindow {
         }
     }
 
+    /** An operator's choice to see their window as a player does, kept with their marker switches: true is as a player. */
+    static final String AS_PLAYER = "pref:as-player";
+
+    boolean asPlayer() {
+        return Boolean.TRUE.equals(k.store().player(viewer != null ? viewer : player).markers().get(AS_PLAYER));
+    }
+
+    /** Whether this window shows what only operators see: the truth, hidden entries, a ???'s name. */
+    private boolean sees() {
+        return operator && !asPlayer();
+    }
+
+    /** Switches an operator's window between the truth and what the player sees, for good. */
+    public void toggleAsPlayer() {
+        if (!operator) return;
+        k.store().saveMarker(player, AS_PLAYER, asPlayer() ? null : Boolean.TRUE);
+        follow = true;
+    }
+
+    /** The Creatures tab's headings: rows that select nothing. */
+    static final String TYPE = "heading:type:";
+    /** Where a creature with no heading of its own goes, after the rest. */
+    static final String OTHER = "Other";
+    /** The player's choice of how the Creatures tab is listed, kept with their marker switches: true is A to Z, absent by type. */
+    static final String ORDER = "pref:creatures-a-z";
+
+    public boolean byType() {
+        return !Boolean.TRUE.equals(k.store().player(player).markers().get(ORDER));
+    }
+
+    /** Switches the Creatures tab between by type and A to Z, for good. */
+    public void toggleOrder() {
+        k.store().saveMarker(player, ORDER, byType() ? Boolean.TRUE : null);
+        follow = true;
+    }
+
+    /** Every creature the player has a row for, on either tab: alike names are told apart across both. */
+    private List<Entry> allCreatures() {
+        List<Entry> out = new ArrayList<>(notes.rows(player, Tab.CREATURES, sees()));
+        for (Entry e : notes.rows(player, Tab.PEOPLES, sees())) {
+            if (e.subject.kind() == Kind.CREATURE) out.add(e);
+        }
+        return out;
+    }
+
+    private Row row(Entry e, Map<SubjectRef, String> labels, FieldNotes.Names names, int depth) {
+        return new Row(e.subject.text(), label(e, labels, names) + rowExtra(e), e.subject.equals(selected), depth);
+    }
+
+    private List<Entry> az(List<Entry> rows, Map<SubjectRef, String> labels, FieldNotes.Names names) {
+        List<Entry> out = new ArrayList<>(rows);
+        out.sort((a, b) -> {
+            int c = label(a, labels, names).compareToIgnoreCase(label(b, labels, names));
+            return c != 0 ? c : a.subject.compareTo(b.subject);
+        });
+        return out;
+    }
+
+    /**
+     * The Creatures tab: by type, the game's own grouping of creatures, types and creatures each A to Z;
+     * or every creature A to Z. The player chooses, and it stays chosen. A people's kinds are on the Peoples tab.
+     */
+    private void creatures(List<Row> out, List<Entry> rows, Map<SubjectRef, String> labels, FieldNotes.Names names) {
+        List<Entry> sorted = az(rows, labels, names);
+        if (!byType()) {
+            for (Entry e : sorted) out.add(row(e, labels, names, 0));
+            return;
+        }
+        Map<String, List<Entry>> by = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        List<Entry> other = new ArrayList<>();
+        for (Entry e : sorted) {
+            Subject s = k.store().subject(e.subject);
+            Object h = s == null ? null : s.fact(Knowledge.HEADING);
+            if (h instanceof String && !((String) h).trim().isEmpty()) by.computeIfAbsent(((String) h).trim(), x -> new ArrayList<>()).add(e);
+            else other.add(e);
+        }
+        if (by.isEmpty()) { // nothing has a type: a heading over everything says nothing
+            for (Entry e : sorted) out.add(row(e, labels, names, 0));
+            return;
+        }
+        if (!other.isEmpty()) by.remove(OTHER);
+        for (Map.Entry<String, List<Entry>> h : by.entrySet()) heading(out, h.getKey(), h.getValue(), labels, names);
+        if (!other.isEmpty()) heading(out, OTHER, other, labels, names);
+    }
+
+    private void heading(List<Row> out, String name, List<Entry> under, Map<SubjectRef, String> labels, FieldNotes.Names names) {
+        out.add(new Row(TYPE + name, name, false, 0));
+        for (Entry e : under) out.add(row(e, labels, names, 1));
+    }
+
+    /**
+     * The Peoples tab (FIELD-NOTES-UI.md, "Creatures and Peoples"): each people A to Z, opening to its kinds, A to Z, when it
+     * or one of them is selected. A kind whose people isn't in the notes is listed on its own.
+     */
+    private void peoples(List<Row> out, List<Entry> rows, Map<SubjectRef, String> labels, FieldNotes.Names names) {
+        List<Entry> peoples = new ArrayList<>();
+        Map<SubjectRef, List<Entry>> kinds = new TreeMap<>();
+        List<Entry> loose = new ArrayList<>();
+        for (Entry e : rows) {
+            SubjectRef of = FieldNotes.people(e);
+            if (e.subject.kind() == Kind.PEOPLE) peoples.add(e);
+            else if (of != null) kinds.computeIfAbsent(of, x -> new ArrayList<>()).add(e);
+            else loose.add(e);
+        }
+        Set<SubjectRef> listed = new java.util.HashSet<>();
+        for (Entry p : az(peoples, labels, names)) {
+            listed.add(p.subject);
+            out.add(row(p, labels, names, 0));
+            List<Entry> its = az(kinds.getOrDefault(p.subject, Collections.<Entry>emptyList()), labels, names);
+            boolean open = p.subject.equals(selected);
+            for (Entry x : its) open |= x.subject.equals(selected);
+            if (open) for (Entry x : its) out.add(row(x, labels, names, 1));
+        }
+        for (Map.Entry<SubjectRef, List<Entry>> e : kinds.entrySet()) {
+            if (!listed.contains(e.getKey())) loose.addAll(e.getValue());
+        }
+        for (Entry e : az(loose, labels, names)) out.add(row(e, labels, names, 0));
+    }
+
     /** The headings of the Places tab's two lists: rows that select nothing. */
     static final String SURFACE = "heading:surface";
     static final String UNDERGROUND = "heading:underground";
 
     private Map<String, Markers.Tally> tallies() {
-        return notes.markers.tallies(player, operator);
+        return notes.markers.tallies(player, sees());
     }
 
     /** Some of these lie in it, at any depth. */
@@ -872,7 +1014,7 @@ public final class NotesWindow {
         }
         Map<SubjectRef, Boolean> listed = new TreeMap<>();
         Map<String, Integer> alike = new TreeMap<>();
-        for (Entry e : notes.rows(player, Tab.PLACES, operator)) alike.merge(notes.rowName(e, names), 1, Integer::sum);
+        for (Entry e : notes.rows(player, Tab.PLACES, sees())) alike.merge(notes.rowName(e, names), 1, Integer::sum);
         for (Entry e : top) place(out, e, in, path, tallies, listed, alike, names, 0);
         // Regions that lie in each other, all of them: none is a top row, and none may go missing.
         for (Entry e : rows) {
@@ -974,7 +1116,7 @@ public final class NotesWindow {
             if (song != null) return ": " + notes.progress(player, e.subject);
             if (c != null) return (c.totalRevealed ? "  " + c.collected + "/" + c.total : "  " + c.collected) + (notes.completed(player, e.subject) ? ", complete" : "");
         }
-        if (operator && e.display != knowitall.model.Display.JOURNAL) return "  (" + e.display.text() + ")";
+        if (sees() && e.display != knowitall.model.Display.JOURNAL) return "  (" + e.display.text() + ")";
         return "";
     }
 
@@ -990,7 +1132,7 @@ public final class NotesWindow {
     /** The right side; {@code group} is the selection's icon on Materials, else null. */
     private void detail(View v, Group group, FieldNotes.Names names, Icons icons) {
         if (ownGroup != null && tab == Tab.PLACES && notes.markers.ownGroups(player).contains(ownGroup)) {
-            List<Entry> in = notes.markers.members(player, ownGroup, operator);
+            List<Entry> in = notes.markers.members(player, ownGroup, sees());
             v.heading = ownGroup.substring(Markers.GROUP.length());
             v.meta = "One of your groups";
             for (Entry e : in) {
@@ -1008,7 +1150,7 @@ public final class NotesWindow {
             return;
         }
         Entry e = k.store().player(player).entry(selected);
-        if (e == null || !FieldNotes.visible(e, operator)) {
+        if (e == null || !FieldNotes.visible(e, sees())) {
             selected = null;
             detail(v, null, names, icons);
             return;
@@ -1022,7 +1164,7 @@ public final class NotesWindow {
             }
             lookedUp = selected;
         }
-        FieldNotes.Page p = notes.page(player, refs, operator, names, counts);
+        FieldNotes.Page p = notes.page(player, refs, sees(), names, counts);
         v.counts = counts;
         for (SubjectRef r : refs) {
             v.canCount |= e.identity == Identity.KNOWN && (!k.knownYields(player, r.text()).isEmpty() || !k.knownSources(player, r.text()).isEmpty());
@@ -1043,7 +1185,7 @@ public final class NotesWindow {
             for (String g : Markers.own(e)) v.groups.add(g.substring(Markers.GROUP.length()));
         }
         if (selected.kind() == Kind.PLACE || selected.kind() == Kind.SET || selected.kind() == Kind.PEOPLE) {
-            List<Entry> in = notes.markers.members(player, selected.text(), operator);
+            List<Entry> in = notes.markers.members(player, selected.text(), sees());
             if (!in.isEmpty()) v.markers = allShown(in);
         }
     }

@@ -114,6 +114,14 @@ Values are `Boolean`, whole numbers, decimals, `String`, and maps and lists of t
 
 **A source** says where it's from: `experience`, `text`, `hearsay`, `shared` (another player), `practice`, `enemy` or `triangulation`; whose, as an id or null; and `trusted` or `untrusted`. `Source.experience()` and `Source.text(book, trusted)` are there for short. Give `experience` only for what the player did or saw: it outweighs everything they're told, and meeting a ??? names it.
 
+**Whether a place is lived in, and by whom** (with Proscenium) is something your questgiver, bartender or rumour can tell. Teach a `place:Hledjolf:Proscenium/<id>` the fact `Hledjolf:Proscenium/state`, a list of Proscenium's state flags (`["inhabited"]`) or one of them, and `Hledjolf:Proscenium/held_by`, a people (`people:Hledjolf:KnowItAll/common_trork`) or a faction's id as Proscenium gives it (`trork`). They're kept in the words a visit uses, so what was said and what the player later sees agree. A place they've only heard of shows them on its page.
+
+```java
+Source barkeep = new Source("hearsay", "YourName:YourMod/barkeep", "trusted");
+notes.createUnknown(player, "place:Hledjolf:Proscenium/" + ruin, null, barkeep);
+notes.learn(player, "place:Hledjolf:Proscenium/" + ruin, "Hledjolf:Proscenium/held_by", "trork", barkeep);
+```
+
 ### Things that appear while the server runs
 
 A sidecar is read at the start. For places your mod finds or makes later, register a provider, once. It says what's true, in your own namespace only.

@@ -21,7 +21,6 @@ public final class Settings {
     public static final String HEARINGS_TO_LEARN = "Learning.HearingsToLearn";
     public static final String FIRST_WORDS = "Learning.FirstWordsAfter";
     public static final String TRUSTED_BOOKS = "Learning.TrustedBooksTeachAtOnce";
-    public static final String TYPOS = "Learning.TypoAllowance";
     public static final String IMPORT_NATIVE = "Learning.ImportNativeKnowledge";
     public static final String RADIUS = "Songs.HearingRadius";
     public static final String SECONDS_PER_LINE = "Songs.SecondsPerLine";
@@ -36,7 +35,6 @@ public final class Settings {
     public static final String OWN_NAME_LENGTH = "Seeing.OwnNameLength";
     public static final String MAP_MARKERS = "Seeing.MapMarkers";
     public static final String EASY_MODE = "Seeing.EasyMode";
-    public static final String TRUTH_LINE = "Operators.TruthLine";
     public static final String FORGET_CONFIRM = "Operators.ForgetNeedsConfirm";
 
     /** Every key, in the order Mod Settings Manager and the Operators tab show them. */
@@ -48,8 +46,6 @@ public final class Settings {
             .overridingMods(),
         Setting.bool(TRUSTED_BOOKS, true, "Trusted books teach at once",
             "Off: reading a trusted book counts as one hearing of each line. Until it's set here, each mod's own choice applies (usually on).").overridingMods(),
-        Setting.integer(TYPOS, 2, 0, 5, 1, "Typos allowed when a player types a line they know in chat",
-            "Typing a line you know recites it to the players near you. Short lines allow fewer typos: none under 8 letters, one more for every 12."),
         Setting.bool(IMPORT_NATIVE, true, "Count what the game already knows",
             "Memories, discovered regions, learned recipes and reputation, copied into Field Notes as players play."),
         Setting.integer(RADIUS, 24, 8, 64, 4, "How far a song carries (blocks)", "Who hears a recital or a line sung in chat, /fieldnotes sing included."),
@@ -70,7 +66,6 @@ public final class Settings {
         Setting.bool(MAP_MARKERS, true, "Players may put places on their map", "The Show on map button in Field Notes."),
         Setting.bool(EASY_MODE, false, "Easy mode: every collection's size shows from the start",
             "\"Trork loot: 0 of 12\" from the first, instead of the collection staying hidden until it's found. For new or casual servers."),
-        Setting.bool(TRUTH_LINE, true, "Show \"For operators\" lines on pages", "What's true of a thing, under what the player believes."),
         Setting.bool(FORGET_CONFIRM, true, "Ask before forgetting", "The Operators tab asks \"Forget it for them? This can't be undone.\" first.")));
 
     /** The sections, in order, with what Mod Settings Manager shows of them and who sees them. */
@@ -88,18 +83,30 @@ public final class Settings {
         OLD.put("Knowledge.Toasts", TOASTS);
     }
 
-    /** Settings there are no more, and why: a file that still has one is told once, and the value is ignored. */
+    /**
+     * Settings there are no more, and why. The server's config.json loses them at start; a world's file that still has
+     * one is told once, and the value is ignored.
+     */
     public static final Map<String, String> GONE = new TreeMap<>();
+    /**
+     * The value KnowItAll itself wrote for a gone setting, where it wrote one: config.json is written with every
+     * default at first start, so a gone key left at it is nobody's choice, and isn't worth a warning at every boot.
+     */
+    static final Map<String, Object> GONE_DEFAULT = new TreeMap<>();
     static {
         String paste = "typed or pasted text never teaches a line the typist doesn't know";
         GONE.put("Learning.LearnFromTypedText", paste);
         GONE.put("Knowledge.LearnFromTypedText", paste);
+        GONE.put("Learning.TypoAllowance", "a line typed in chat teaches nobody, so there are no typos to allow");
+        GONE_DEFAULT.put("Learning.TypoAllowance", 2L);
+        GONE.put("Operators.TruthLine", "each operator's Field Notes has its own switch, As the player sees it");
+        GONE_DEFAULT.put("Operators.TruthLine", Boolean.TRUE);
     }
 
     private Map<String, Object> server = Collections.emptyMap();
     private final Map<String, Object> world = new TreeMap<>();
 
-    /** A key by its full name or its name alone, any case (TypoAllowance, Learning.typoallowance); null if none. */
+    /** A key by its full name or its name alone, any case (OwnNameLength, Seeing.ownnamelength); null if none. */
     public static Setting find(String name) {
         if (name == null) return null;
         for (Setting s : ALL) {
@@ -142,9 +149,49 @@ public final class Settings {
         List<String> out = new ArrayList<>();
         if (flat == null) return out;
         for (Map.Entry<String, String> g : GONE.entrySet()) {
-            if (flat.containsKey(g.getKey())) out.add(g.getKey() + " is no longer a setting, and is ignored: " + g.getValue());
+            if (!flat.containsKey(g.getKey())) continue;
+            Object was = GONE_DEFAULT.get(g.getKey()), v = flat.get(g.getKey());
+            if (was != null && (was.equals(v) || v instanceof Number && was instanceof Number && ((Number) v).longValue() == ((Number) was).longValue())) continue;
+            out.add(g.getKey() + " is no longer a setting, and is ignored: " + g.getValue());
         }
         return out;
+    }
+
+    /**
+     * Takes the settings there are no more out of config.json as read, nested by section or dotted, so Mod Settings
+     * Manager's window, which shows what's in the file, stops showing them. Changes the map; a section left empty stays.
+     * The keys taken out, dotted; empty when there were none.
+     */
+    public static List<String> takeOutGone(Map<String, Object> config) {
+        List<String> out = new ArrayList<>();
+        if (config == null) return out;
+        for (String key : GONE.keySet()) {
+            int dot = key.indexOf('.');
+            Map<String, Object> section = Obj.map(config.get(key.substring(0, dot)));
+            boolean had = config.containsKey(key);
+            config.remove(key);
+            if (section != null && section.containsKey(key.substring(dot + 1))) {
+                section.remove(key.substring(dot + 1));
+                had = true;
+            }
+            if (had) out.add(key);
+        }
+        return out;
+    }
+
+    /**
+     * The one line to log for what {@link #takeOutGone} took out, given the file's values before (flattened), with why
+     * for any value somebody had chosen.
+     */
+    public static String tookOut(List<String> keys, Map<String, Object> before) {
+        StringBuilder b = new StringBuilder("took ");
+        for (int i = 0; i < keys.size(); i++) b.append(i == 0 ? "" : i == keys.size() - 1 ? " and " : ", ").append(keys.get(i));
+        b.append(" out of config.json: ").append(keys.size() == 1 ? "it's" : "they're").append(" no longer settings");
+        for (String g : gone(before)) {
+            String key = g.substring(0, g.indexOf(' '));
+            if (keys.contains(key)) b.append("; ").append(key).append(" was ").append(Json.write(before.get(key))).append(", and ").append(GONE.get(key));
+        }
+        return b.toString();
     }
 
     /** This world's overrides, from its settings.json; 1.0's three keys are read as the new ones, unless they're the default. */
@@ -217,7 +264,7 @@ public final class Settings {
         return world.remove(must(key).key) != null;
     }
 
-    /** Nested by section into flat, dotted keys: {"Learning": {"TypoAllowance": 2}} is Learning.TypoAllowance. */
+    /** Nested by section into flat, dotted keys: {"Seeing": {"OwnNameLength": 32}} is Seeing.OwnNameLength. */
     public static Map<String, Object> flatten(Map<String, Object> m) {
         Map<String, Object> out = new TreeMap<>();
         if (m == null) return out;

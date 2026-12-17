@@ -16,12 +16,14 @@ people.common_feran = Common Feran
 people.common_outlander = Common Outlander
 people.common_scarak = Common Scarak
 people.common_human = Common Human
+people.common_klops = Common Klops
 set.trork_loot = Trork loot
 set.goblin_loot = Goblin loot
 set.kweebec_loot = Kweebec loot
 set.feran_loot = Feran loot
 set.outlander_loot = Outlander loot
 set.scarak_loot = Scarak loot
+set.klops_loot = Klops loot
 
 # The showcase quest "Field Notes", and its song (traditional, 1852, public domain).
 quest.notes.title = Field Notes
@@ -77,6 +79,19 @@ quest.places.mark.hint = Its page in Field Notes has a button, "Show on map". Al
 quest.places.name.show = Give it a name of your own
 quest.places.name.hint = On its page in Field Notes, type a name in the box beside "Rename" and press it. Only you see that name. "Its own name" takes it away again.
 quest.places.done = It's on your map now, under a name of your own. You can always find your way back.
+
+# The showcase quest "What's New in Field Notes", for 1.0.2.
+quest.new102.title = What's New in Field Notes
+quest.new102.summary = Your notes keep creatures and their peoples apart now, tell you of each new thing on its own, and say where things come from in a sensible order.
+quest.new102.notice.show = Come across something you've never met
+quest.new102.notice.hint = Pick up, break or meet anything that isn't in your notes yet. Each new thing gets a notice of its own, with its picture, three at a time.
+quest.new102.creatures.show = Look up a creature
+quest.new102.creatures.hint = Type /fn and open Creatures. They're under the game's own headings now, Livestock, Undead, Void and the rest; the button under the count lists them A to Z instead. Click any one.
+quest.new102.peoples.show = Look up a people
+quest.new102.peoples.hint = Open Peoples and click one: Trorks, goblins, Kweebecs and the rest. Its kinds are under it. Hearing of one of them by name is enough to know the people.
+quest.new102.sources.show = Look up a material
+quest.new102.sources.hint = Open Materials and click something you've had from more than one thing, such as a log or a scrap of fabric. Comes from lists what you gather first, then what you hunt, find, make and are given.
+quest.new102.done = That's what's new. Your notes are as you left them, only tidier.
 places.near = You've heard of {place}, about {blocks} blocks to the {way}. Until you've been there, it's under Rumours in your Field Notes.
 places.again = The nearest place you know is {place}, about {blocks} blocks to the {way}. Walking in again counts.
 places.none = You've heard of no building near here, so keep your eyes open: villages, camps and ruins all count.

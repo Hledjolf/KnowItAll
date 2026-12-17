@@ -20,10 +20,12 @@ import knowitall.model.Identity;
  * Small notices at the side of the screen (FIELD-NOTES-UI.md, "Small surfaces"): new entries, a collection that revealed
  * itself, a ??? that turned out to be something. Game-neutral: the adapter asks for what there is to show every couple of
  * seconds and shows it.
- * <p>A player learns a dozen things from one tree, so new entries are gathered up: one notice names a few and counts the
- * rest, and the next waits a while. What the player may not see is never in one, and neither is what the game itself
- * announces (its regions) or what has a banner of its own (a completed collection, {@code Recognition}). On by default; off
- * for the whole world by an operator, or by each player for themselves.
+ * <p>One notice per entry, with its own name and picture. A tree teaches several things at once, so
+ * at most {@link #AT_ONCE} new entries show together, the game stacking them, and the rest come after a while. A flood
+ * (a first join copying the game's own records, an operator's grant) shows the first few and counts the rest in one
+ * notice, so nobody watches notices for minutes. What the player may not see is never in one, and neither is what the
+ * game itself announces (its regions) or what has a banner of its own (a completed collection, {@code Recognition}). On
+ * by default; off for the whole world by an operator, or by each player for themselves.
  */
 public final class Toasts implements Listener {
     /** The player's own switch, kept with their marker switches: false when they've turned notices off. */
@@ -32,8 +34,11 @@ public final class Toasts implements Listener {
     static final long GAP = 8000;
     /** What one deed teaches comes in one after another: wait until it's all there. */
     static final long SETTLE = 700;
-    static final int NAMED = 3;
-    /** More new entries than this between two notices aren't told apart any more. */
+    /** New entries shown together; the rest wait for the next. */
+    static final int AT_ONCE = 3;
+    /** More new entries than this waiting at once: after the first few, one notice counts the rest. */
+    static final int FLOOD = 12;
+    /** More new entries than this between two notices aren't kept apart any more. */
     static final int MOST = 200;
 
     public static final class Toast {
@@ -151,7 +156,7 @@ public final class Toasts implements Listener {
 
     // ------------------------------------------------------------------ what to show
 
-    /** What to show a player now; each thing once. Ask every second or two. */
+    /** What to show a player now; each thing once, one notice each. Ask every second or two. */
     public List<Toast> take(String player, FieldNotes.Names names) {
         Waiting w = waiting.get(player);
         if (w == null || w.empty()) return Collections.emptyList();
@@ -162,33 +167,51 @@ public final class Toasts implements Listener {
         long now = k.now().wall;
         if (now - w.last < SETTLE && now >= w.last) return Collections.emptyList();
         List<Toast> out = new ArrayList<>();
+        Set<String> told = new LinkedHashSet<>();
         w.fresh.removeAll(w.identified);
         w.fresh.removeAll(w.revealed);
-        add(out, "New collection", w.revealed, player, names);
-        add(out, "So that's what it was", w.identified, player, names);
+        each(out, told, "New collection", w.revealed, Integer.MAX_VALUE, player, names);
+        each(out, told, "So that's what it was", w.identified, Integer.MAX_VALUE, player, names);
         if (w.shown == 0 || now - w.shown >= gap || now < w.shown) {
             int before = out.size();
-            add(out, "New in your Field Notes", w.fresh, player, names);
+            each(out, told, "New in your Field Notes", w.fresh, AT_ONCE, player, names);
+            int rest = names(w.fresh, told, player, names).size();
+            if (rest > FLOOD - AT_ONCE) {
+                out.add(new Toast("New in your Field Notes", rest + " more", null));
+                w.fresh.clear();
+            }
             if (out.size() > before) w.shown = now;
         }
         return out;
     }
 
-    private void add(List<Toast> out, String title, Set<SubjectRef> of, String player, FieldNotes.Names names) {
-        Set<String> all = new LinkedHashSet<>();
-        SubjectRef icon = null;
-        for (SubjectRef ref : of) {
+    /** Up to {@code most} of these, one notice each, taken off the list; a block and its item go by one name. */
+    private void each(List<Toast> out, Set<String> told, String title, Set<SubjectRef> of, int most, String player, FieldNotes.Names names) {
+        int n = 0;
+        for (java.util.Iterator<SubjectRef> it = of.iterator(); it.hasNext() && n < most; ) {
+            SubjectRef ref = it.next();
+            it.remove();
             Entry e = entry(player, ref);
             if (e == null) continue; // forgotten since
-            all.add(notes.rowName(e, names)); // a block and its item go by one name
-            if (icon == null && e.identity == Identity.KNOWN) icon = ref; // a ???'s would give it away
+            String name = notes.rowName(e, names);
+            if (!told.add(name)) continue;
+            out.add(new Toast(title, name, e.identity == Identity.KNOWN ? ref : null)); // a ???'s picture would give it away
+            n++;
         }
-        of.clear();
-        if (all.isEmpty()) return;
-        List<String> named = new ArrayList<>(all);
-        int more = named.size() - NAMED;
-        if (more == 1) more = 0; // "and 1 more" is no shorter than its name
-        if (more > 0) named = named.subList(0, NAMED);
-        out.add(new Toast(title, FieldNotes.join(named) + (more > 0 ? " and " + more + " more" : ""), icon));
+        // What goes by a name just told (the log of the trunk just shown) isn't told again.
+        of.removeIf(ref -> {
+            Entry e = entry(player, ref);
+            return e == null || told.contains(notes.rowName(e, names));
+        });
+    }
+
+    /** The names still waiting, each once. */
+    private Set<String> names(Set<SubjectRef> of, Set<String> told, String player, FieldNotes.Names names) {
+        Set<String> all = new LinkedHashSet<>();
+        for (SubjectRef ref : of) {
+            Entry e = entry(player, ref);
+            if (e != null && !told.contains(notes.rowName(e, names))) all.add(notes.rowName(e, names));
+        }
+        return all;
     }
 }

@@ -16,7 +16,7 @@ Download it from [CurseForge](https://www.curseforge.com/hytale/mods/know-it-all
 
 ## For server owners
 
-- **Requires** [CommandDeck](https://github.com/Hledjolf/CommandDeck) 1.4.3 or later, and Hytale 0.8.1. Put both jars in your server's `mods` folder.
+- **Requires** [CommandDeck](https://github.com/Hledjolf/CommandDeck) 1.4.3 or later, and Hytale 0.8.1 or 0.8.2. Put both jars in your server's `mods` folder.
 - **Works together with** [Quest Generator](https://github.com/Hledjolf/QuestGenerator) (short showcase quests, which are off until you switch them on), [Mod Settings Manager](https://github.com/Hledjolf/ModSettingsManager) 1.1.0 or later (the settings in a window), [CustomAffordances](https://www.curseforge.com/hytale/mods/hals-custom-affordances) (books on shelves, things learned by looking closely), and Proscenium (buildings and the map), which is on the way. None of them is needed.
 - **Where it's kept:** in a `knowitall` folder in each world's save. Notes are per player and per world, and an instance uses the notes of the world a player came from. When an update or a removed mod takes something out of the game, it's hidden from the notes and kept, in case it comes back.
 - **Settings:** about twenty, in `mods/Hledjolf_KnowItAll/config.json` and in Mod Settings Manager's window (`/modsettings KnowItAll`). Each takes effect at once, and a world can have its own with `/fieldnotes op set`.

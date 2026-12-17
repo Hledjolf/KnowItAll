@@ -31,8 +31,6 @@ public final class Songs {
 
     private final Knowledge k;
     private final Sidecars sidecars;
-    /** {@code Learning.TypoAllowance}: the most typos a typed line may have and still match; shorter lines allow fewer. */
-    public int typoAllowance = 2;
     /**
      * {@code Learning.HearingsToLearn}, {@code FirstWordsAfter} and {@code TrustedBooksTeachAtOnce}, when an operator has
      * set them: for every mod's lines. Null: each mod's own.
@@ -180,9 +178,9 @@ public final class Songs {
         return new Recital(this, speakerId, speakerPlayer, subject);
     }
 
-    // ------------------------------------------------------------------ chat
+    // ------------------------------------------------------------------ words
 
-    /** Lower case, letters and digits only, single spaces: how typed lines are compared. */
+    /** Lower case, letters and digits only, single spaces: how words typed in a search are compared. */
     public static String normalize(String text) {
         StringBuilder b = new StringBuilder();
         boolean space = false;
@@ -201,75 +199,6 @@ public final class Songs {
             }
         }
         return b.toString();
-    }
-
-    /** Typos allowed in a line of this many letters: none below 8, then one per 12 letters, at most 4. */
-    static int allowed(int length) {
-        if (length < 8) return 0;
-        return Math.min(4, 1 + length / 12);
-    }
-
-    /** Edit distance, giving up past {@code max} (returns max + 1). */
-    static int distance(String a, String b, int max) {
-        if (Math.abs(a.length() - b.length()) > max) return max + 1;
-        int[] prev = new int[b.length() + 1];
-        int[] cur = new int[b.length() + 1];
-        for (int j = 0; j <= b.length(); j++) prev[j] = j;
-        for (int i = 1; i <= a.length(); i++) {
-            cur[0] = i;
-            int best = cur[0];
-            for (int j = 1; j <= b.length(); j++) {
-                int c = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
-                cur[j] = Math.min(Math.min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + c);
-                if (cur[j] < best) best = cur[j];
-            }
-            if (best > max) return max + 1;
-            int[] t = prev;
-            prev = cur;
-            cur = t;
-        }
-        return prev[b.length()];
-    }
-
-    /**
-     * The line a chat message is (LORE-AND-SONGS.md §5, "Chat"): among the lines the typist knows, or with
-     * the closest within the typos allowed. Null when none: typed or pasted text never teaches a line the typist
-     * doesn't know.
-     */
-    public SubjectRef match(String player, String typed, Texts texts) {
-        String want = normalize(typed);
-        if (want.isEmpty()) return null;
-        SubjectRef best = null;
-        int bestD = Integer.MAX_VALUE;
-        for (Subject s : k.store().subjects()) {
-            if (s.ref.kind() != Kind.LORE || s.status() != SubjectStatus.PRESENT) continue;
-            if (!knows(player, s.ref)) continue;
-            String key = textKey(s.ref);
-            String text = key == null ? null : texts.text(key);
-            if (text == null) continue;
-            String have = normalize(text);
-            int max = Math.min(typoAllowance, allowed(have.length()));
-            int d = distance(want, have, max);
-            if (d <= max && d < bestD) {
-                best = s.ref;
-                bestD = d;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * A matched chat line was said aloud: each listener hears it once. The typist knows it already, or it wouldn't
-     * typist who didn't know it). Returns how many listeners it taught something.
-     */
-    public int said(String speaker, SubjectRef line, List<String> listeners) {
-        Source from = new Source(SourceType.EXPERIENCE, speaker, "trusted", k.now());
-        int n = 0;
-        for (String l : listeners) {
-            if (l.equals(speaker)) continue;
-            if (hear(l, line, from) != null) n++;
-        }
-        return n;
     }
 
     /** The definition map of a set, or null. */

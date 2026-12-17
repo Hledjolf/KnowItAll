@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.0.2 (2026-12-16)
+For Hytale 0.8.2. Requires CommandDeck 1.4.3 or later.
+
+- **Creatures and Peoples are two tabs.** Peoples lists each people, with its kinds under it when you pick it. Creatures lists the rest under the game's own headings (Livestock, Undead, Void and the others), or A to Z: the button under the count switches, and your choice is kept.
+- **Knowing of a creature is knowing of its people,** however you came to know it: met, read of, or from the world's record of memories.
+- **Common Klops,** an eighth people, with their loot.
+- **One notice per new entry,** each with its own name and picture, three at a time. A great many at once, such as on your first join, shows the first three and how many more.
+- **Every repeat in a song counts:** a refrain sung after each verse is heard each time, so it's learned in one performance.
+- **A line typed in chat no longer teaches anybody.** Songs are learned by hearing them sung (`/fieldnotes sing`, or the Sing button) and from books. The Typo allowance setting goes with it.
+- **A place's own name comes first:** "Kweebec Camp, which you call Bear Rock".
+- **"Comes from" is listed by kind:** what you gather, then what you hunt, find, make, and are given.
+- **Whether a place is lived in, and by whom, can be told:** by a quest giver, a book or another mod, as surely as anything told. A place you've only heard of shows it.
+- **Forgetting starts afresh:** a creature an operator made you forget is new again when you next come close to one, notice and all.
+- **For operators:** a button on every page, "As the player sees it", shows the window as the player sees it, and "With the truth" puts the truth back. It replaces the TruthLine setting. Settings that are gone, TruthLine and Typo allowance, are taken out of `config.json` when the server starts, with a line in the log, so Mod Settings Manager no longer shows them.
+
 ## 1.0.1 (2026-12-14)
 For Hytale 0.8.1. Requires CommandDeck 1.4.3 or later.
 

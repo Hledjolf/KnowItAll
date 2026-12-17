@@ -99,7 +99,6 @@ public final class KnowItAllPlugin extends JavaPlugin {
         observers = new Observers(this);
         Books.register(this);
         singing = new Singing(this);
-        singing.register();
         observers.register();
         containers = new Containers(this);
         containers.register();
@@ -400,7 +399,10 @@ public final class KnowItAllPlugin extends JavaPlugin {
         return serverSettings;
     }
 
-    /** Reads config.json, first writing it with the defaults if there's none. It's never written again by KnowItAll. */
+    /**
+     * Reads config.json, first writing it with the defaults if there's none. KnowItAll writes it again only to take out
+     * settings there are no more, which Mod Settings Manager's window would otherwise go on showing.
+     */
     private void readConfig() {
         Path f = getDataDirectory().resolve("config.json");
         try {
@@ -410,12 +412,39 @@ public final class KnowItAllPlugin extends JavaPlugin {
                 info("wrote " + f + " with the default settings");
             }
             Map<String, Object> m = Obj.map(Json.parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8)));
+            takeOutGone(f, m);
             for (String p : knowitall.settings.Settings.problems(m)) warn("config.json: " + p);
             serverSettings = m == null ? Collections.<String, Object>emptyMap() : m;
         } catch (java.io.IOException | RuntimeException e) {
             warn("config.json can't be read, so the default settings are used: " + e.getMessage());
             serverSettings = Collections.emptyMap();
         }
+    }
+
+    /**
+     * Settings there are no more leave config.json, with one line naming them: a warning when somebody had changed one
+     * from what KnowItAll wrote, else a note. The file is written whole, through a file beside it, so a crash never
+     * leaves half of it.
+     */
+    private void takeOutGone(Path f, Map<String, Object> m) {
+        Map<String, Object> before = knowitall.settings.Settings.flatten(m);
+        List<String> gone = knowitall.settings.Settings.takeOutGone(m);
+        if (gone.isEmpty()) return;
+        String line = knowitall.settings.Settings.tookOut(gone, before);
+        try {
+            Path tmp = f.resolveSibling(f.getFileName() + ".knowitall-tmp");
+            Files.write(tmp, (Json.pretty(m) + "\n").getBytes(StandardCharsets.UTF_8));
+            try {
+                Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            warn("config.json: " + String.join(", ", gone) + " are no longer settings, and are ignored, but the file can't be written without them: " + e.getMessage());
+            return;
+        }
+        if (knowitall.settings.Settings.gone(before).isEmpty()) info(line);
+        else warn(line);
     }
 
     /** Mod Settings Manager's live hook: config.json is already written. Every setting takes effect at once, in every world. */
