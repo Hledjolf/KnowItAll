@@ -153,6 +153,11 @@ public final class Commands {
                     .examples("/fn op grant Alex creature:Trork_Warrior hostile"),
                 op("correct", "<player> <subject> <fact> <value>", "Corrects what a player believes, with an operator as its source"),
                 op("revoke", "<player> <subject> <fact>", "Makes a player forget one fact"),
+                op("tell", "<player> <place | nearest> <name> [mark [rough]]", "Tells a player a place's name, as a questgiver would, and can mark it on their map")
+                    .describe("A place they haven't been to becomes a ??? with that name, \"(not yet found)\". `nearest` is the nearest place "
+                        + "to them that they haven't been to. `mark` puts it on their map where it is, `mark rough` somewhere about there. "
+                        + "Walking in confirms the name if the place has it, and otherwise keeps it as they were told it.")
+                    .examples("/fn op tell Alex nearest Harrow's End mark", "/fn op tell Alex nearest Mossy Hollow"),
                 op("forget", "<player> <subject | set:<id> | kind:<kind> | all>", "Makes it as if a player had never learned something, for tests")
                     .describe("The player's notes lose the entries, beliefs, counts and collections, as if it had never happened; "
                         + "other players' notes are untouched. It comes back as they learn it again. A region forgotten is a discovery "

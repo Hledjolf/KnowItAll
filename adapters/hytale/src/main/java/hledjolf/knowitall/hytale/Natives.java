@@ -9,8 +9,10 @@ import com.hypixel.hytale.component.Store;
 import com.hypixel.hytale.component.spatial.SpatialResource;
 import com.hypixel.hytale.component.system.tick.TickingSystem;
 import com.hypixel.hytale.protocol.GameMode;
+import com.hypixel.hytale.protocol.Opacity;
 import com.hypixel.hytale.protocol.packets.interface_.NotificationStyle;
 import com.hypixel.hytale.server.core.Message;
+import com.hypixel.hytale.server.core.asset.type.blocktype.config.BlockType;
 import com.hypixel.hytale.server.core.asset.type.item.config.CraftingRecipe;
 import com.hypixel.hytale.server.core.entity.entities.Player;
 import com.hypixel.hytale.server.core.entity.entities.player.data.PlayerConfigData;
@@ -22,6 +24,7 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.WorldMapTracker;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import com.hypixel.hytale.server.core.util.NotificationUtil;
+import com.hypixel.hytale.server.core.util.TargetUtil;
 import com.hypixel.hytale.server.npc.NPCPlugin;
 import com.hypixel.hytale.server.npc.components.NPCComponent;
 import com.hypixel.hytale.server.npc.role.Role;
@@ -52,8 +55,9 @@ import knowitall.notes.Toasts;
  * <li><b>Reputation:</b> {@code standing} on the {@code people} subject.</li>
  * </ul>
  * What an operator made a player forget isn't given back by the game's old record, only by what happens from then on
- * ({@link Imports}); a region is then learned again by walking into it, and a creature by coming close to one, as near
- * as the game gathers a memory, since the game never gathers one twice. The game forgets such a region too, once the
+ * ({@link Imports}); a region is then learned again by walking into it, and a creature by walking up to one.
+ * <b>Walking up</b> to any creature or character, in Adventure mode, meets it (CONTRACT.md §12.5): within the game's
+ * own meeting distance and in sight, whether or not the game keeps a Memory of it. The game forgets such a region too, once the
  * player is out of it ({@code WorldMapTracker.undiscoverZones}), so that walking in is a discovery again, with the game's
  * own title. It's left while they stand in it, because the game would find it again at once.
  * Each import is safe to repeat, so the first poll after a restart, or after KnowItAll is installed, catches up.
@@ -175,9 +179,15 @@ final class Natives {
                     if (im.memoryGathered(id, role, !sn.first)) wk.notes.toasts.announced(id, knowitall.id.SubjectRef.parse("creature:" + role));
                 }
                 sn.gathered = gathered;
-                // A creature they were made to forget, met again: the game won't gather its memory twice, so look ourselves.
-                if (game && im.forgotCreatures(id) && player != null && player.getGameMode() == GameMode.Adventure) {
-                    for (String role : near(s, ref)) im.metAgain(id, role);
+                // Walking up to a creature or character meets it, in Adventure mode, as the game counts its own meetings.
+                // One whose Memory the game gathers by coming close is left to the game, notice and all (imported above,
+                // at the next look), unless they were made to forget it: the game never gathers a memory twice.
+                if (player != null && player.getGameMode() == GameMode.Adventure) {
+                    for (Near n : near(w, s, ref)) {
+                        boolean gameMeets = n.gathers && !gathered.contains(n.name) && !im.forgotCreature(id, n.name);
+                        if (gameMeets && game) continue;
+                        if (im.met(id, n.name) && gameMeets) wk.notes.toasts.announced(id, knowitall.id.SubjectRef.parse("creature:" + n.name));
+                    }
                 }
                 if (game && recorded != null && recorded.size() != sn.recorded) {
                     for (String role : recorded) im.memoryRecorded(id, role);
@@ -237,12 +247,19 @@ final class Natives {
         bySeen.keySet().retainAll(online);
     }
 
+    /** A creature or character near a player: the name the game gives it, and whether the game gathers its Memory by coming close. */
+    private record Near(String name, boolean gathers) {
+    }
+
+    /** How high a player's eyes are above their feet, in blocks. */
+    private static final double EYE = 1.6;
+
     /**
-     * The creatures near a player that the game counts as met by coming close (it gathers their memory then), by the
-     * name it gives their memory. Empty when the game's creatures can't be read.
+     * The creatures and characters a player has walked up to: within the game's meeting distance and in sight. By the
+     * name the game gives their memory when they have one, else their role's. Empty when the game's creatures can't be read.
      */
-    private Set<String> near(Store<EntityStore> s, Ref<EntityStore> player) {
-        Set<String> out = new HashSet<>();
+    private List<Near> near(World w, Store<EntityStore> s, Ref<EntityStore> player) {
+        List<Near> out = new ArrayList<>();
         try {
             TransformComponent t = s.getComponent(player, TransformComponent.getComponentType());
             if (t == null || t.getPosition() == null) return out;
@@ -252,15 +269,39 @@ final class Natives {
             for (Ref<EntityStore> r : found) {
                 NPCComponent npc = r == null || !r.isValid() ? null : s.getComponent(r, NPCComponent.getComponentType());
                 Role role = npc == null ? null : npc.getRole();
-                if (role == null || !role.isMemory() || role.getMemoriesUnlockedBy() != Role.MemoriesUnlockMethod.Proximity) continue;
-                String named = role.getMemoriesNameOverride();
-                out.add(named != null && !named.isEmpty() ? named : npc.getRoleName());
+                if (npc == null || npc.getRoleName() == null) continue;
+                TransformComponent at = s.getComponent(r, TransformComponent.getComponentType());
+                if (at == null || at.getPosition() == null || !inSight(w, t.getPosition().x, t.getPosition().y + EYE, t.getPosition().z,
+                    at.getPosition().x, at.getPosition().y, at.getPosition().z)) continue;
+                boolean memory = role != null && role.isMemory();
+                String named = memory ? role.getMemoriesNameOverride() : null;
+                out.add(new Near(named != null && !named.isEmpty() ? named : npc.getRoleName(),
+                    memory && role.getMemoriesUnlockedBy() == Role.MemoriesUnlockMethod.Proximity));
             }
         } catch (RuntimeException | LinkageError e) {
-            if (!nearWarned) plugin.warn("creatures near a player can't be read, so a forgotten one isn't met again by coming close: " + e);
+            if (!nearWarned) plugin.warn("creatures near a player can't be read, so walking up to one doesn't meet it: " + e);
             nearWarned = true;
         }
         return out;
+    }
+
+    /** Whether nothing solid stands between the eyes and a creature standing at x, y, z: its middle or its head. */
+    static boolean inSight(World w, double ex, double ey, double ez, double x, double y, double z) {
+        return clear(w, ex, ey, ez, x, y + 0.5, z) || clear(w, ex, ey, ez, x, y + 1.5, z);
+    }
+
+    private static boolean clear(World w, double ox, double oy, double oz, double tx, double ty, double tz) {
+        double dx = tx - ox, dy = ty - oy, dz = tz - oz;
+        double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (d < 1) return true;
+        return TargetUtil.getTargetLocation(w, Natives::blocksSight, ox, oy, oz, dx / d, dy / d, dz / d, d - 0.5) == null;
+    }
+
+    /** A block that hides what's behind it: a solid one. Leaves, glass, fences and water don't. */
+    static boolean blocksSight(int id) {
+        if (id == BlockType.EMPTY_ID) return false;
+        BlockType b = BlockType.getAssetMap().getAsset(id);
+        return b != null && b.getOpacity() == Opacity.Solid;
     }
 
     /** The region the game has them in, or null. */

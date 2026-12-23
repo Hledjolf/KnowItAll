@@ -277,6 +277,9 @@ public final class NotesWindow {
         follow = false;
     }
 
+    /** Where the player whose notes these are stands, as the adapter sees it: their building and region, marked on the Places tab. */
+    public java.util.Set<SubjectRef> here = java.util.Collections.emptySet();
+
     /** Shows or hides the marker of a place, or with {@code all}, of everything in a region, a collection or a group. */
     public void mark(String key, boolean all) {
         if (viewer != null) return;
@@ -410,8 +413,16 @@ public final class NotesWindow {
                 if (notes.settings.bool(Settings.FORGET_CONFIRM) && !line.equals(pendingForget)) {
                     pendingForget = line;
                     FieldNotes.Reply ask = new FieldNotes.Reply();
-                    ask.lines.add("Forget " + what + " for " + who(target, names) + "? This can't be undone. Press "
-                        + (action.equals("forgetthis") ? "\"Forget this for them\"" : "Forget") + " again to go ahead.");
+                    String again = " Press " + (action.equals("forgetthis") ? "\"Forget this for them\"" : "Forget") + " again to go ahead.";
+                    SubjectRef place = SubjectRef.parse(what);
+                    // Field Notes' forget never reaches Proscenium: the place stays, only the player's notes change.
+                    if (place != null && Places.ours(place)) {
+                        String name = notes.knownName(target, place, names);
+                        ask.lines.add("Forget " + (name == null ? what : name) + " from " + who(target, names) + "'s Field Notes? "
+                            + FieldNotes.ONLY_NOTES + again);
+                    } else {
+                        ask.lines.add("Forget " + what + " for " + who(target, names) + "? This can't be undone." + again);
+                    }
                     said(ask);
                     return ask;
                 }
@@ -1057,7 +1068,11 @@ public final class NotesWindow {
         Markers.Tally t = tallies.get(e.subject.text());
         boolean all = t != null && inside != null;
         Boolean marker = all ? Boolean.valueOf(t.all()) : Markers.where(e) == null ? null : Boolean.valueOf(notes.markers.shown(player, e));
-        out.add(new Row(e.subject.text(), placeName(e, alike, names) + (inside == null ? "" : "  " + inside.size()) + rowExtra(e), e.subject.equals(selected), depth, marker, all));
+        // A Proscenium place with places inside it is a site, to people: a camp with its houses, a mineshaft's pieces.
+        String site = inside != null && Places.ours(e.subject) ? " (site)" : "";
+        String standing = here.contains(e.subject) ? "  (you're here)" : "";
+        out.add(new Row(e.subject.text(), placeName(e, alike, names) + site + (inside == null ? "" : "  " + inside.size()) + rowExtra(e) + standing,
+            e.subject.equals(selected), depth, marker, all));
         if (inside == null || !path.contains(e.subject)) return;
         for (Entry x : inside) place(out, x, in, path, tallies, listed, alike, names, depth + 1);
     }

@@ -20,6 +20,8 @@ import com.hypixel.hytale.server.core.universe.world.World;
 import com.hypixel.hytale.server.core.universe.world.storage.EntityStore;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -322,6 +324,13 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
     private void draw(UICommandBuilder cmd, UIEventBuilder ev) {
         NotesWindow.View v;
         synchronized (plugin.core) {
+            // Where the player whose notes these are stands: the building and its region, highlighted on the Places tab.
+            Set<SubjectRef> here = new HashSet<>();
+            SubjectRef building = plugin.scenery() == null ? null : plugin.scenery().standingIn(wk, window.player());
+            SubjectRef region = world.isInThread() ? Natives.region(world, window.player()) : null;
+            if (building != null) here.add(building);
+            if (region != null) here.add(region);
+            window.here = here;
             v = window.view(FieldNotesCommand.NAMES, ref -> iconItem(wk, ref));
         }
         draw(v, cmd, ev, grid, members, list);

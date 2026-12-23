@@ -65,23 +65,25 @@ public final class Imports {
     }
 
     /**
-     * A creature the player was made to forget, come close to again (CONTRACT.md §12.6): met, first-hand, as the first
-     * time, notice and all. The game counts a creature met when a player comes close and gathers its memory, but never
-     * gathers one twice, and its Memories aren't taken away; so for what was forgotten, the adapter looks for itself, as
-     * near as the game does. Whether it was learned; false for one that wasn't forgotten.
+     * A creature or character the player walked up to (CONTRACT.md §12.5): within the game's own meeting distance and in
+     * sight, in Adventure mode. Met, first-hand, whether or not the game keeps a Memory of it, so other mods' characters
+     * are met as the game's own creatures are. One they were made to forget (§12.6) is met again the same way, as the
+     * first time, notice and all: the game never gathers a memory twice, and its Memories aren't taken away. Whether it
+     * was learned; false for one already met, so the adapter may ask as often as it looks.
      */
-    public boolean metAgain(String player, String role) {
+    public boolean met(String player, String role) {
         SubjectRef r = ref(Kind.CREATURE, role);
-        if (!present(r) || !forgotten(player, r)) return false;
+        if (!present(r)) return false;
+        knowitall.model.Entry e = k.store().player(player).entry(r);
+        knowitall.model.Belief b = e == null ? null : e.belief("encountered");
+        if (b != null && !b.said().isEmpty() && Boolean.TRUE.equals(b.value())) return false;
         return k.importFact(player, r, "encountered", true, experience()) != null;
     }
 
-    /** Whether the player was made to forget any creature: whether {@link #metAgain} is worth looking near them for. */
-    public boolean forgotCreatures(String player) {
-        for (SubjectRef r : k.store().player(player).unlearned()) {
-            if (r.kind() == Kind.CREATURE) return true;
-        }
-        return false;
+    /** Whether the player was made to forget this creature, and hasn't met it since. */
+    public boolean forgotCreature(String player, String role) {
+        SubjectRef r = ref(Kind.CREATURE, role);
+        return r != null && forgotten(player, r);
     }
 
     /** Memories, at recording: the creature is in the world record. Every player gets {@code exists} ("known of"). */

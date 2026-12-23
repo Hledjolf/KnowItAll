@@ -160,6 +160,33 @@ final class Scenery {
         Proscenium api = Proscenium.lookup();
         WorldKnowledge wk = plugin.of(w, player);
         if (api == null || wk == null || !told.add(player)) return;
+        Places.Place to = nearestUnfound(w, wk, player, x, y, z);
+        boolean heard;
+        String way = null;
+        synchronized (plugin.core) {
+            SubjectRef ref = to == null ? null : Places.ref(to.id);
+            heard = ref != null && wk.knowledge.createUnknown(player, ref.text(), null, new Source("hearsay", QUEST, "trusted")).ok();
+            if (ref != null && to.at != null) {
+                // Which way, said once as a teller would: kept in the place's entry, and never sharpened (PLACES-CLUSTER2.md 3).
+                way = wk.notes.direction(player, ref, to.at, x, z, pace(w, player), FieldNotesCommand.NAMES);
+                if (heard) Places.directionTold(wk.knowledge, player, ref, way, QUEST);
+                var e = wk.store.player(player).entry(ref);
+                var kept = e == null ? null : e.belief(Places.DIRECTION);
+                if (kept != null && kept.value() instanceof String) way = (String) kept.value();
+            }
+        }
+        if (to == null) {
+            say.accept(player, Message.translation("knowitall.places.none"));
+            return;
+        }
+        say.accept(player, Message.translation(heard ? "knowitall.places.near" : "knowitall.places.again").param("place", to.name)
+            .param("direction", way == null ? "" : way));
+    }
+
+    /** The nearest of Proscenium's places to x, z that the player hasn't been to, and isn't in; null for none. */
+    Places.Place nearestUnfound(World w, WorldKnowledge wk, String player, double x, double y, double z) {
+        Proscenium api = Proscenium.lookup();
+        if (api == null) return null;
         Pos here = new Pos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
         Set<String> in = new TreeSet<>();
         for (LocaleInfo l : api.localeAt(w.getName(), here)) in.add(l.id());
@@ -168,18 +195,57 @@ final class Scenery {
             Places.Place p = in.contains(l.id()) || l.parent() != null || l.orphaned() ? null : read(l.id());
             if (p != null) all.add(p);
         }
-        Places.Place to;
-        boolean heard;
         synchronized (plugin.core) {
-            to = wk.places.nearest(player, all, x, z);
-            heard = to != null && wk.knowledge.createUnknown(player, Places.ref(to.id).text(), null, new Source("hearsay", QUEST, "trusted")).ok();
+            return wk.places.nearest(player, all, x, z);
         }
-        if (to == null) {
-            say.accept(player, Message.translation("knowitall.places.none"));
-            return;
+    }
+
+    /** The same from where the player stands, as a subject of their notes (an operator's {@code op tell nearest}). On the world's thread. */
+    SubjectRef nearestUnfound(WorldKnowledge wk, String player) {
+        double[] at = position(wk.world, player);
+        Places.Place p = at == null ? null : nearestUnfound(wk.world, wk, player, at[0], at[1], at[2]);
+        SubjectRef ref = p == null ? null : Places.ref(p.id);
+        synchronized (plugin.core) {
+            return ref != null && (wk.store.subject(ref) != null || discover(wk, ref)) ? ref : null;
         }
-        say.accept(player, Message.translation(heard ? "knowitall.places.near" : "knowitall.places.again").param("place", to.name)
-            .param("blocks", Math.max(10, Math.round(Places.away(to, x, z) / 10) * 10)).param("way", Message.translation("knowitall.places.way." + Places.way(to, x, z))));
+    }
+
+    /** The building a player stands in, as a subject of their notes, or null ({@code /fn name <new name>}). */
+    SubjectRef standingIn(WorldKnowledge wk, String player) {
+        for (Map.Entry<String, Set<String>> x : inside.entrySet()) {
+            SubjectRef ref = x.getValue().contains(player) ? Places.ref(x.getKey()) : null;
+            if (ref != null && wk.store.subject(ref) != null) return ref;
+        }
+        return null;
+    }
+
+    /** The game's default pace (its MovementConfig Default: base speed 5.5, at a run), in blocks a second. */
+    static final double PACE = 5.5;
+
+    /** How fast a player goes about, in blocks a second: the game's base speed at a run, which is how players walk about. */
+    static double pace(World w, String player) {
+        try {
+            var ref = w.isInThread() ? w.getEntityStore().getRefFromUUID(UUID.fromString(player)) : null;
+            var m = ref == null || !ref.isValid() ? null
+                : ref.getStore().getComponent(ref, com.hypixel.hytale.server.core.entity.entities.player.movement.MovementManager.getComponentType());
+            var s = m == null ? null : m.getDefaultSettings();
+            if (s != null && s.baseSpeed > 0) return s.baseSpeed * (s.forwardRunSpeedMultiplier > 0 ? s.forwardRunSpeedMultiplier : 1);
+        } catch (RuntimeException | LinkageError e) {
+            // the game's default, below
+        }
+        return PACE;
+    }
+
+    /** Where a player stands, or null. On the world's thread. */
+    private static double[] position(World w, String player) {
+        try {
+            var ref = w.isInThread() ? w.getEntityStore().getRefFromUUID(UUID.fromString(player)) : null;
+            var t = ref == null || !ref.isValid() ? null
+                : ref.getStore().getComponent(ref, com.hypixel.hytale.server.core.modules.entity.component.TransformComponent.getComponentType());
+            return t == null || t.getPosition() == null ? null : new double[] {t.getPosition().x, t.getPosition().y, t.getPosition().z};
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** A building or a site isn't what it was: true for everyone, and seen by whoever is in it. */

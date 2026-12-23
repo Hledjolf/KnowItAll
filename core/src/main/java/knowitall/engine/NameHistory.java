@@ -135,8 +135,13 @@ public final class NameHistory {
     public List<Map<String, Object>> names(SubjectRef ref) {
         Subject s = ref == null ? null : k.store().subject(ref);
         List<Map<String, Object>> out = new ArrayList<>();
-        if (s != null) {
-            for (NameEntry n : s.nameHistory()) out.add(n.toMap());
+        if (s == null) return out;
+        // What we wrote for a place of Proscenium's from what it is goes once it has any other name: nobody is told it
+        // was ever called that.
+        boolean named = false;
+        for (NameEntry n : s.nameHistory()) named |= n.current() && !Places.generic(n);
+        for (NameEntry n : s.nameHistory()) {
+            if (!Places.generic(n) || (n.current() && !named)) out.add(n.toMap());
         }
         return out;
     }
@@ -245,11 +250,14 @@ public final class NameHistory {
     public NameEntry best(String player, SubjectRef ref) {
         NameEntry any = null;
         NameEntry now = null;
+        NameEntry named = null;
         for (Known n : known(player, ref)) {
             any = n.entry;
             if (n.current) now = n.entry;
+            // A name somebody gave it leads over what it's described as (PLACES-CLUSTER2.md section 2).
+            if (n.current && !Places.generic(n.entry)) named = n.entry;
         }
-        return now != null ? now : any;
+        return named != null ? named : now != null ? now : any;
     }
 
     /**

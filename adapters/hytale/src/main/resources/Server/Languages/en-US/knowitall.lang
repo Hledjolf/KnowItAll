@@ -92,8 +92,8 @@ quest.new102.peoples.hint = Open Peoples and click one: Trorks, goblins, Kweebec
 quest.new102.sources.show = Look up a material
 quest.new102.sources.hint = Open Materials and click something you've had from more than one thing, such as a log or a scrap of fabric. Comes from lists what you gather first, then what you hunt, find, make and are given.
 quest.new102.done = That's what's new. Your notes are as you left them, only tidier.
-places.near = You've heard of {place}, about {blocks} blocks to the {way}. Until you've been there, it's under Rumours in your Field Notes.
-places.again = The nearest place you know is {place}, about {blocks} blocks to the {way}. Walking in again counts.
+places.near = You've heard of {place}. {direction} Until you've been there, it's under Rumours in your Field Notes.
+places.again = The nearest place you know is {place}. {direction} Walking in again counts.
 places.none = You've heard of no building near here, so keep your eyes open: villages, camps and ruins all count.
 places.way.north = north
 places.way.north_east = north-east
@@ -103,6 +103,13 @@ places.way.south = south
 places.way.south_west = south-west
 places.way.west = west
 places.way.north_west = north-west
+# Which way a place lies, said once (PLACES-CLUSTER2.md section 3). {landmark} and {of} are places the player knows.
+places.dir.landmark = {Way} of {landmark}.
+places.dir.short = A short walk {way} of {of}.
+places.dir.minute = About a minute's walk {way} of {of}.
+places.dir.minutes = About {minutes} minutes' walk {way} of {of}.
+places.dir.here = here
+places.heard = a place you've heard of
 
 showcase.shelf.page = Loose page: On Bears
 showcase.shelf.page_text = "If a grizzly stands up, it has seen you. If it runs, it isn't running away. There's a good heavy hide on every one, and meat for days. I now buy both at the market."

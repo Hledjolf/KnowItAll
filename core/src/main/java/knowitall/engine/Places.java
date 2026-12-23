@@ -12,6 +12,7 @@ import java.util.TreeMap;
 import knowitall.id.Kind;
 import knowitall.id.SubjectRef;
 import knowitall.json.Obj;
+import knowitall.model.Belief;
 import knowitall.model.Entry;
 import knowitall.model.Identity;
 import knowitall.model.NameEntry;
@@ -215,6 +216,14 @@ public final class Places {
         return false;
     }
 
+    /**
+     * Whether a name is one we write for a place of Proscenium's for what it is ("Kweebec Camp"), while nobody has named
+     * it: generic, not history. Any other name leads over it, and it's never a former name (PLACES-CLUSTER2.md section 2).
+     */
+    public static boolean generic(NameEntry n) {
+        return n.id.startsWith(OURS + "d");
+    }
+
     /** Whether a name is the one we write for a place of Proscenium's for what it is, and it's still its name. */
     public static boolean describedNow(NameEntry n) {
         return n.id.startsWith(OURS + "d") && n.current();
@@ -251,6 +260,7 @@ public final class Places {
         Entry now = k.store().player(player).entry(ref);
         if (at != null && (p.at != null || now.belief("located") == null)) k.importFact(player, ref, "located", at, from);
         k.nameHistory().seen(player, ref, from, true); // a place's name is shown on coming in
+        confirmTold(k, player, ref);
         if (p.kind != null) k.importFact(player, ref, KIND, words(p.kind), from);
         // A rough record, worked out from its blocks, can't say what's in it.
         set(player, ref, INSIDE, p.inside.isEmpty() || "derived".equals(p.detail) ? null : counted(p.inside), from);
@@ -320,10 +330,83 @@ public final class Places {
         return WAYS[(int) Math.round((turn + 360) / 45) % 8];
     }
 
+    /** Which of the eight ways {@code to} lies from {@code from}, as a language key's last word. */
+    public static String way(double fx, double fz, double tx, double tz) {
+        double turn = Math.toDegrees(Math.atan2(tx - fx, fz - tz));
+        return WAYS[(int) Math.round((turn + 360) / 45) % 8];
+    }
+
+    /**
+     * What a player was told a place is called: {@code {name, by, marked}}. Bookkeeping (a {@code name:} fact), never a
+     * line of its own: a told name isn't one of the place's own names, only the player's belief (PLACES-CLUSTER2.md 2a).
+     */
+    public static final String TOLD_NAME = NameHistory.KNOWS + "told";
+    /** Which way a place lies, as the player was told it once, in the server's words (PLACES-CLUSTER2.md section 3). */
+    public static final String DIRECTION = NameHistory.KNOWS + "direction";
+
+    /**
+     * A teller tells a player of a place (PLACES-CLUSTER2.md 2a): its name, and perhaps where it is, marked on their map.
+     * One they haven't found is a ??? that has that name. Walking in confirms the name if Proscenium has it, else keeps it
+     * as told, and confirms or corrects the position. The marker is the player's own: it stays, and they can switch it off.
+     * {@code by}: the teller, in words. Null when told, else why not.
+     */
+    public static String tell(Knowledge k, String player, SubjectRef ref, String name, String by, String tellerId, Map<String, Object> at, boolean mark) {
+        return tell(k, player, ref, name, by, new hledjolf.knowitall.api.Source("hearsay", tellerId, "trusted"),
+            new Source(SourceType.HEARSAY, tellerId, "trusted", k.now()), at, mark);
+    }
+
+    /**
+     * The same, from any teller: {@code name} null tells only where it is; {@code by} null names the teller by the
+     * source's id when the page is drawn. {@code api} and {@code from} are the same source.
+     */
+    static String tell(Knowledge k, String player, SubjectRef ref, String name, String by, hledjolf.knowitall.api.Source api, Source from,
+        Map<String, Object> at, boolean mark) {
+        Subject s = ref == null ? null : k.store().subject(ref);
+        if (s == null || s.status() != SubjectStatus.PRESENT || ref.kind() != Kind.PLACE) return "there's no such place";
+        String said = name == null ? null : NameHistory.ownName(name);
+        if (name != null && said == null) return "that name can't be shown";
+        if (mark && at == null) return "a place is marked only where it's said to be, and nobody knows where that is";
+        Entry e = k.store().player(player).entry(ref);
+        if (e == null && !k.createUnknown(player, ref.text(), ours(ref) ? null : "knowitall.places.heard", api).ok())
+            return "it can't be put in their notes";
+        Map<String, Object> told = new TreeMap<>();
+        if (said != null) told.put("name", said);
+        if (by != null) told.put("by", by);
+        if (from.id != null) told.put("byId", from.id);
+        told.put("marked", mark);
+        k.importPlain(player, ref, TOLD_NAME, told, from);
+        if (at != null) k.importPlain(player, ref, "located", at, from);
+        if (mark) k.store().saveMarker(player, ref.text(), true);
+        return null;
+    }
+
+    /** Which way a place lies, said to a player once: kept in its entry, and never sharpened as they get closer. */
+    public static void directionTold(Knowledge k, String player, SubjectRef ref, String text, String tellerId) {
+        Entry e = k.store().player(player).entry(ref);
+        Belief b = e == null ? null : e.belief(DIRECTION);
+        if (e == null || text == null || (b != null && !b.said().isEmpty())) return;
+        k.importPlain(player, ref, DIRECTION, text, new Source(SourceType.HEARSAY, tellerId, "trusted", k.now()));
+    }
+
+    /** Walking in: a told name Proscenium has given the place too is confirmed, and goes; one it hasn't stays, as told. */
+    private static void confirmTold(Knowledge k, String player, SubjectRef ref) {
+        Entry e = k.store().player(player).entry(ref);
+        Belief b = e == null ? null : e.belief(TOLD_NAME);
+        Map<String, Object> told = b == null || b.said().isEmpty() ? null : Obj.map(b.value());
+        Subject s = k.store().subject(ref);
+        if (told == null || s == null || !(told.get("name") instanceof String)) return;
+        for (NameEntry n : s.nameHistory()) {
+            if (n.current() && n.source.equals(NameEntry.GIVEN) && n.name instanceof String && ((String) n.name).trim().equalsIgnoreCase(String.valueOf(told.get("name")))) {
+                k.revoke(player, ref, TOLD_NAME);
+                return;
+            }
+        }
+    }
+
     private static final String[] WAYS = {"north", "north_east", "east", "south_east", "south", "south_west", "west", "north_west"};
 
     /** What a ??? says of a place the player hasn't been to: what it is. */
-    static String hint(Subject s) {
+    public static String hint(Subject s) {
         Object said = s == null ? null : s.fact(PHRASE);
         return said instanceof String ? (String) said : "a place";
     }

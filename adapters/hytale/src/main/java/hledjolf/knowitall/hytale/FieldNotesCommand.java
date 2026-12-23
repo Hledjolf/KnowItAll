@@ -134,6 +134,16 @@ final class FieldNotesCommand extends AbstractAsyncCommand {
             public FieldNotes.Names names() {
                 return NAMES;
             }
+
+            @Override
+            public SubjectRef here(String player) {
+                return plugin.scenery() == null ? null : plugin.scenery().standingIn(wk, player);
+            }
+
+            @Override
+            public SubjectRef nearestUnfound(String player) {
+                return plugin.scenery() == null ? null : plugin.scenery().nearestUnfound(wk, player);
+            }
         };
         FieldNotes.Reply r;
         synchronized (plugin.core) {

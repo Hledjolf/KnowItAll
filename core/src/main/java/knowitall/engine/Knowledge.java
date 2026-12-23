@@ -1422,6 +1422,54 @@ public final class Knowledge implements KnowItAll {
     }
 
     @Override
+    public Result learn(String player, String subject, Map<String, Object> facts, hledjolf.knowitall.api.Source source,
+        Map<String, Object> options) {
+        Object r = resolve(subject);
+        if (r instanceof Result) return (Result) r;
+        if (player == null || player.isEmpty() || facts == null || facts.isEmpty()) return refused("invalid", "player and facts are needed");
+        Source s = source(source, ports.now(), false);
+        if (s == null) return refused("invalid", "bad source");
+        Subject place = (Subject) r;
+        Map<String, Object> o = options == null ? Map.of() : options;
+        Object mark = o.get("mark");
+        Object rough = o.get("rough");
+        if (mark != null && !(mark instanceof Boolean)) return refused("invalid", "mark is true or false");
+        if (rough != null && !(rough instanceof Number && ((Number) rough).doubleValue() > 0 && Double.isFinite(((Number) rough).doubleValue())))
+            return refused("invalid", "rough is a radius in blocks, above 0");
+        Object name = facts.get(NameHistory.FACT);
+        if (name != null && !(name instanceof String)) return refused("invalid", "a told name is text");
+        boolean marked = Boolean.TRUE.equals(mark);
+        boolean telling = name != null || marked || rough != null;
+        if (telling && place.ref.kind() != Kind.PLACE) return refused("invalid", "only a place is told of by name, marked or rough");
+        Map<String, Object> at = null;
+        if (facts.get("located") != null) {
+            at = Obj.map(value(facts.get("located")));
+            if (at == null || !(at.get("world") instanceof String) || !(at.get("x") instanceof Number) || !(at.get("z") instanceof Number))
+                return refused("invalid", "located is {world, x, y, z}");
+            at = new TreeMap<>(at);
+        } else if (marked || rough != null) {
+            Map<String, Object> truly = Obj.map(place.current().facts.get("located"));
+            if (truly != null) at = new TreeMap<>(truly);
+        }
+        if (rough != null && at != null) at.put("radius", ((Number) rough).doubleValue());
+        List<Object[]> rest = new ArrayList<>();
+        for (Map.Entry<String, Object> f : new TreeMap<>(facts).entrySet()) {
+            if (f.getKey().equals(NameHistory.FACT) || f.getKey().equals("located")) continue;
+            Object v = value(f.getValue());
+            if (f.getKey().isEmpty() || v == null) return refused("invalid", "a fact needs a JSON-level value: " + f.getKey());
+            rest.add(new Object[] {f.getKey(), v});
+        }
+        if (telling) {
+            String why = Places.tell(this, player, place.ref, (String) name, null, source, s, at, marked);
+            if (why != null) return refused("invalid", why);
+        } else if (at != null) {
+            learnAs(player, place.ref, "located", at, s);
+        }
+        for (Object[] f : rest) learnAs(player, place.ref, (String) f[0], f[1], s);
+        return Result.OK;
+    }
+
+    @Override
     public Result learnBundle(String player, List<Map<String, Object>> teachings, hledjolf.knowitall.api.Source source) {
         Source s = source(source, ports.now(), false);
         if (s == null) return refused("invalid", "bad source");

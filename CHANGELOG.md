@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.3 (2026-12-22)
+For Hytale 0.8.2. Requires CommandDeck 1.4.3 or later.
+
+- **Walking up to anyone meets them:** any creature or character within ten blocks and in sight, in Adventure mode, whether or not the game keeps a Memory of it. Other mods' characters are met as the game's own creatures are.
+- **A place with places inside it reads as a site:** its row on the Places tab says "(site)", and its page lists "Places here:", the ones you know.
+- **A place goes by the name it's been given.** What it was only described as ("Kweebec Camp") gives way to its name, and isn't kept as a former name.
+- **Places you're told of:** a name you're told for a place you haven't found is in your notes as "Harrow's End (not yet found)", and the teller can mark it on your map. Walking in confirms the name, or keeps it as you were told it.
+- **Somewhere to Be says which way,** by a place you know near it ("North of Green Hollow."), or in minutes' walk, and keeps it in your notes.
+- **Where you stand is marked** on the Places tab, "(you're here)", and `/fieldnotes name <new name>` names the place you stand in.
+- **For operators:** forgetting a place for a player says what it does: only their notes change, the place stays, and walking in makes it new to them again.
+- **For operators:** `/fieldnotes op tell <player> <place | nearest> <name> [mark [rough]]` tells a player a place's name, as a questgiver would.
+- **For mod authors:** `knowitall.api` 1.4. `learn(player, place, facts, source, options)` tells a player of a place, with its name and where it is, and `mark` puts it on their map (`rough` for an area). What a place was only described as leaves `names()` once it has another name.
+
 ## 1.0.2 (2026-12-16)
 For Hytale 0.8.2. Requires CommandDeck 1.4.3 or later.
 

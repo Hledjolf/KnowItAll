@@ -1,4 +1,4 @@
-# KnowItAll for mod authors (`knowitall.api` 1.3)
+# KnowItAll for mod authors (`knowitall.api` 1.4)
 
 Three ways in, from least work to most:
 
@@ -92,6 +92,7 @@ world.execute(() -> {
 | `knownSources(player, item)` | Where an item comes from, as far as they know |
 | `knownYields(player, subject)` | What a thing gives, as far as they know |
 | `collection(player, set)` | What they have of it. `total` is -1 until they know its size |
+| `names(subject)` | Every name it has had, oldest first, for tools that dig up the past. What KnowItAll writes for a place of Proscenium's from what it is ("Kweebec Camp") is listed only while it has no other name |
 | `knownName(player, subject)` | The name they know it by, as their notes show it: their own name for it, else the newest of its names they know. Null if they don't know it, know it only as a ???, or know none of its names |
 | `names(subject)` | Every name it has had, known to anyone or not, oldest first, in the form below. For operators' tools and mods that dig up the past: never show it to a player as it is |
 
@@ -100,6 +101,7 @@ world.execute(() -> {
 | Call | Does |
 | --- | --- |
 | `learn(player, subject, fact, value, source)` | One belief |
+| `learn(player, place, facts, source, options)` | Tells them of a place, found or not (since 1.4): see below |
 | `learnBundle(player, teachings, source)` | Several from one source, all or none |
 | `reportYield(player, subject, action, method, items, source)` | They got these items from that, by a way of your mod's own. From experience, it counts as a try |
 | `createUnknown(player, subject, hint, source)` | A ???. Refused if they know what it is |
@@ -120,6 +122,20 @@ Values are `Boolean`, whole numbers, decimals, `String`, and maps and lists of t
 Source barkeep = new Source("hearsay", "YourName:YourMod/barkeep", "trusted");
 notes.createUnknown(player, "place:Hledjolf:Proscenium/" + ruin, null, barkeep);
 notes.learn(player, "place:Hledjolf:Proscenium/" + ruin, "Hledjolf:Proscenium/held_by", "trork", barkeep);
+```
+
+**Telling of a place, and marking it on their map** (since 1.4): "Here, I'll put it on your map." Give `learn` a map of facts and a map of options:
+
+- **`name`:** what the teller calls it, as text. A place they haven't found reads "Harrow's End (not yet found)" in their notes, heard of from the teller (the source's id: a player's or creature's name, or something they know).
+- **`located`:** where it is, `{world, x, y, z}`. Leave it out to mark it where it truly is.
+- **Any other fact** is learned as a one-fact `learn` would learn it.
+- **`mark: true`** switches on their own map marker for it. It isn't a quest marker: it stays after your quest, until they switch it off.
+- **`rough: <radius in blocks>`** makes the told position an area around that point.
+
+Walking in confirms what they were told, or corrects it. Without options it's the same as one `learn` per fact.
+
+```java
+notes.learn(player, "place:Hledjolf:Proscenium/" + ruin, Map.of("name", "Harrow's End"), barkeep, Map.of("mark", true, "rough", 40));
 ```
 
 ### Things that appear while the server runs
@@ -172,4 +188,4 @@ notes.providerChanged("YourName:YourMod", "place:YourName:YourMod/mill_3", state
 
 ## Versions
 
-Within 1.x, calls, fields and values are only ever added. `apiVersion()` says which one is running: 1.1 added `hear` and `recite`, 1.2 `giveBook`, and 1.3 name histories (`names` among a provider's facts, `names`, `knownName`, the listener's `nameReferenceChanged` and its event).
+Within 1.x, calls, fields and values are only ever added. `apiVersion()` says which one is running: 1.1 added `hear` and `recite`, 1.2 `giveBook`, 1.3 name histories (`names` among a provider's facts, `names`, `knownName`, the listener's `nameReferenceChanged` and its event), and 1.4 telling of a place with `learn(player, place, facts, source, options)`.

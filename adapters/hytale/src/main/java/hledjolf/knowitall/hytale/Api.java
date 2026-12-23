@@ -142,6 +142,15 @@ final class Api implements KnowItAll {
     }
 
     @Override
+    public Result learn(String player, String subject, Map<String, Object> facts, Source source, Map<String, Object> options) {
+        WorldKnowledge w = plugin.current(player);
+        if (w == null) return WRONG_THREAD;
+        synchronized (plugin.core) {
+            return w.knowledge.learn(player, subject, facts, source, options);
+        }
+    }
+
+    @Override
     public Result learnBundle(String player, List<Map<String, Object>> teachings, Source source) {
         WorldKnowledge w = plugin.current(player);
         if (w == null) return WRONG_THREAD;

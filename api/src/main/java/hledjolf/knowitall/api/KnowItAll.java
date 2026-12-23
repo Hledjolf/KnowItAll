@@ -4,13 +4,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The {@code knowitall.api} contract, version 1.3 (1.1 added {@link #recite} and {@link #hear}, 1.2 {@link #giveBook}, 1.3
- * {@link #names} and {@link #knownName}, with name histories). Every call is on the game's thread; from
+ * The {@code knowitall.api} contract, version 1.4 (1.1 added {@link #recite} and {@link #hear}, 1.2 {@link #giveBook}, 1.3
+ * {@link #names} and {@link #knownName}, with name histories, 1.4 telling of places with
+ * {@link #learn(String, String, Map, Source, Map)}). Every call is on the game's thread; from
  * another thread a write is refused ({@code wrong_thread}) and a query answers as if nothing were known. Player ids
  * are the game's (a UUID on Hytale). Subjects are references in text form, {@code <kind>:<id>}.
  */
 public interface KnowItAll {
-    String VERSION = "1.3";
+    String VERSION = "1.4";
 
     /** The API, or null when KnowItAll isn't installed or hasn't started. */
     static KnowItAll lookup() {
@@ -55,6 +56,19 @@ public interface KnowItAll {
     // ---- writes, beliefs only ----
 
     Result learn(String player, String subject, String fact, Object value, Source source);
+
+    /**
+     * Since 1.4: a teller tells a player of a place, found or not. {@code facts}: {@code name}, the text the teller calls
+     * it by, and {@code located}, where it is ({@code world}, {@code x}, {@code y}, {@code z}); any other fact is learned
+     * as {@link #learn(String, String, String, Object, Source)} learns it. A place the player hasn't found reads
+     * "&lt;name&gt; (not yet found)", heard of from the teller (the source's id: a player's or creature's name, or a
+     * subject the player knows); walking in confirms or corrects what they were told. {@code options}, null for none:
+     * {@code mark} true also switches on the player's own map marker for it (where it truly is, when {@code located}
+     * isn't given), which stays until they switch it off; {@code rough}, a radius in blocks, makes the told position an
+     * area around it. Refused with {@code invalid} for anything but a place, a name that isn't text, or a position
+     * nobody knows.
+     */
+    Result learn(String player, String subject, Map<String, Object> facts, Source source, Map<String, Object> options);
 
     /** Each teaching: a map with subject, fact and value. */
     Result learnBundle(String player, List<Map<String, Object>> teachings, Source source);

@@ -72,6 +72,16 @@ public final class FieldNotes {
         String playerId(String nameOrId);
 
         Names names();
+
+        /** The place a player stands in, the smallest, or null. */
+        default SubjectRef here(String player) {
+            return null;
+        }
+
+        /** The nearest place to a player that they haven't been to, as a subject of their world's notes; or null. */
+        default SubjectRef nearestUnfound(String player) {
+            return null;
+        }
     }
 
     /** A page to show: a title and its lines. */
@@ -260,8 +270,10 @@ public final class FieldNotes {
     }
 
     /** The name a player sees for an entry: a ??? row shows only its hint. */
-    String rowName(Entry e, Names names) {
+    public String rowName(Entry e, Names names) {
         if (e.identity == Identity.UNIDENTIFIED) {
+            Map<String, Object> told = told(e.player, e.subject);
+            if (told != null) return told.get("name") + " (not yet found)";
             String hint = e.hint == null ? "" : languageKey(e.hint) || Places.ours(e.subject) ? text(e.hint, names) : names.name(null, e.hint);
             return "??? " + hint + (Places.ours(e.subject) && Markers.where(e) == null ? ", somewhere" : "");
         }
@@ -278,6 +290,9 @@ public final class FieldNotes {
     /** What it's called, as the player knows it, apart from a name of their own: the name they know best, which may be an old one. */
     String itsName(Entry e, Names names) {
         NameEntry best = k.nameHistory().best(e.player, e.subject);
+        // A name they were told leads over what a place is described as, never over a name it was given (PLACES-CLUSTER2.md 2a).
+        Map<String, Object> told = e.subject.kind() == Kind.PLACE ? told(e.player, e.subject) : null;
+        if (told != null && (best == null || Places.generic(best))) return String.valueOf(told.get("name"));
         if (best != null) return nameText(best.name, names);
         // A place is what the player knows it as, which may be an old name (before name histories).
         Belief named = e.subject.kind() == Kind.PLACE ? e.belief("named") : null;
@@ -325,8 +340,12 @@ public final class FieldNotes {
         List<String> also = new ArrayList<>();
         List<String> former = new ArrayList<>();
         Set<SubjectRef> refers = new LinkedHashSet<>();
+        boolean named = told(player, ref) != null;
+        for (NameHistory.Known n : known) named |= n.current && !Places.generic(n.entry);
         for (int i = known.size() - 1; i >= 0; i--) {
             NameHistory.Known n = known.get(i);
+            // What a place is described as isn't history ("Formerly"), and goes once it has a name (PLACES-CLUSTER2.md 2).
+            if (Places.generic(n.entry) && (!n.current || named)) continue;
             String t = nameText(n.entry.name, names);
             if (n.current) {
                 for (String r : n.entry.refersTo) refers.add(SubjectRef.parse(r));
@@ -756,15 +775,23 @@ public final class FieldNotes {
                 Belief b = e.belief(f);
                 if (b != null && !b.said().isEmpty()) body.add(factLabel(f) + ":", " " + factText(f, b, s, names));
             }
+            heardOf(player, ref, e, body, names);
         } else {
             if (e.identity == Identity.UNIDENTIFIED && truth) body.add(OPERATORS, " the player sees only " + rowName(e, names) + ".");
             else title = itsName(e, names);
             if (e.identity == Identity.KNOWN) nameLines(player, ref, Arrays.asList(title, itsName(e, names)), operator, body, names);
             if (ownName(e) != null) under = "You call it " + ownName(e);
+            Map<String, Object> toldName = ref.kind() == Kind.PLACE ? told(player, ref) : null;
+            if (under == null && toldName != null && title.equals(toldName.get("name"))) under = "As " + toldName.get("by") + " calls it";
             if (ref.kind() == Kind.PLACE && refs.size() > 1) {
                 List<String> also = new ArrayList<>();
                 for (SubjectRef r : refs.subList(1, refs.size())) also.add(rowName(k.store().player(player).entry(r), names));
                 body.add("Also here:", " " + join(also));
+            }
+            if (Places.ours(ref)) {
+                List<String> here = new ArrayList<>();
+                for (Entry x : placesIn(player, ref)) here.add(rowName(x, names));
+                if (!here.isEmpty()) body.add("Places here:", " " + join(here));
             }
             if (ref.kind() == Kind.SET) collectionLines(player, s, body, names);
             if (ref.kind() == Kind.PEOPLE) peopleLines(player, s, operator, body, names);
@@ -1281,7 +1308,13 @@ public final class FieldNotes {
                         e = calledQuietly(me, String.join(" ", parts.subList(0, n)), env.names());
                         if (e != null) mine = String.join(" ", parts.subList(n, parts.size()));
                     }
-                    if (e == null) {
+                    // "/fn name Bear Rock": the place they stand in, when nothing in their notes is called that.
+                    SubjectRef standing = e == null ? env.here(me) : null;
+                    Entry there = standing == null ? null : k.store().player(me).entry(standing);
+                    if (there != null && there.identity == Identity.KNOWN) {
+                        e = there;
+                        mine = all;
+                    } else if (e == null) {
                         called(me, all, env.names(), r);
                         return r.refused ? r : refuse(r, usage);
                     }
@@ -1403,6 +1436,10 @@ public final class FieldNotes {
         String sub = w.size() < 2 ? "" : w.get(1).toLowerCase(Locale.ROOT);
         String operatorId = env.actor() == null ? "console" : env.actor();
         switch (sub) {
+            case "tell": {
+                tell(w, env, r, operatorId);
+                return;
+            }
             case "grant":
             case "correct": {
                 if (w.size() < (sub.equals("grant") ? 5 : 6)) {
@@ -1599,7 +1636,184 @@ public final class FieldNotes {
             f = k.forget(p, s.ref, operatorId);
         }
         r.lines.add(f.entries + f.counters == 0 ? w.get(2) + " had nothing in their notes about " + f.what + "." : w.get(2) + " forgot " + f.what + ": " + size(f) + ".");
+        // It never reaches Proscenium, whose own forget takes a place out of the world for good: say so where it's asked.
+        SubjectRef one = SubjectRef.parse(what);
+        boolean places = what.equalsIgnoreCase("all") || what.equalsIgnoreCase("kind:place") || (one != null && Places.ours(one));
+        if (places && f.entries > 0) r.lines.add(one != null ? ONLY_NOTES : ONLY_NOTES_ALL);
     }
+
+    /**
+     * The places a player knows inside this one, A to Z by name: Proscenium's houses in a camp, a mineshaft's pieces.
+     * A place with any is a site, to people: the word on screen across the mods (nothing changes in the data).
+     */
+    public List<Entry> placesIn(String player, SubjectRef ref) {
+        List<Entry> out = new ArrayList<>();
+        for (Entry x : k.store().player(player).entries().values()) {
+            if (!Places.ours(x.subject) || x.identity != Identity.KNOWN || x.display != Display.JOURNAL) continue;
+            Subject s = k.store().subject(x.subject);
+            if (s != null && ref.equals(s.parent) && !ref.equals(x.subject)) out.add(x);
+        }
+        return out;
+    }
+
+    /** What a player was told a place is called ({@link Places#TOLD_NAME}): {@code {name, by, marked}}, or null. */
+    Map<String, Object> told(String player, SubjectRef ref) {
+        Entry e = k.store().player(player).entry(ref);
+        Belief b = e == null ? null : e.belief(Places.TOLD_NAME);
+        Map<String, Object> m = b == null || b.said().isEmpty() ? null : Obj.map(b.value());
+        return m == null || !(m.get("name") instanceof String) ? null : m;
+    }
+
+    /** Who told a player of a place: as the teller was named, else a person by their id, else a subject they know. */
+    private String teller(String player, Map<String, Object> told, Names names) {
+        if (told.get("by") instanceof String) return (String) told.get("by");
+        String id = told.get("byId") instanceof String ? (String) told.get("byId") : null;
+        String who = id == null ? null : names.person(id);
+        SubjectRef ref = who == null && id != null ? SubjectRef.parse(id) : null;
+        Entry e = ref == null ? null : k.store().player(player).entry(ref);
+        if (e != null && e.identity == Identity.KNOWN) who = itsName(e, names);
+        return who == null || who.isEmpty() ? "someone" : who;
+    }
+
+    /** A ??? place a teller told of: who, and whether they marked it; and which way it lies, as told. */
+    private void heardOf(String player, SubjectRef ref, Entry e, Body body, Names names) {
+        Belief t = e.belief(Places.TOLD_NAME);
+        Map<String, Object> told = t == null || t.said().isEmpty() ? null : Obj.map(t.value());
+        if (told != null) body.add(Boolean.TRUE.equals(told.get("marked")) ? "Marked on your map by" : "Heard of from", " " + teller(player, told, names));
+        Belief d = e.belief(Places.DIRECTION);
+        if (d != null && !d.said().isEmpty() && d.value() instanceof String) body.add("Which way:", " " + d.value());
+    }
+
+    /** {@code op tell <player> <place | nearest> <name> [mark [rough]]} (PLACES-CLUSTER2.md 2a), for tests. */
+    private void tell(List<String> w, Env env, Reply r, String operatorId) {
+        String usage = "Usage: /fieldnotes op tell <player> <place | nearest> <name> [mark [rough]]";
+        if (w.size() < 5) {
+            refuse(r, usage);
+            return;
+        }
+        String p = env.playerId(w.get(2));
+        if (p == null || !k.store().players().contains(p)) {
+            refuse(r, p == null ? "No player " + w.get(2) + "." : w.get(2) + " has no Field Notes in this world.");
+            return;
+        }
+        int end = w.size();
+        boolean rough = end > 6 && w.get(end - 1).equalsIgnoreCase("rough") && w.get(end - 2).equalsIgnoreCase("mark");
+        if (rough) end -= 2;
+        boolean mark = rough || (end > 5 && w.get(end - 1).equalsIgnoreCase("mark"));
+        if (mark && !rough) end--;
+        SubjectRef ref;
+        if (w.get(3).equalsIgnoreCase("nearest")) {
+            ref = env.nearestUnfound(p);
+            if (ref == null) {
+                refuse(r, "There's no place near " + w.get(2) + " that they haven't been to.");
+                return;
+            }
+        } else {
+            Subject s = subject(w.get(3), r);
+            if (s == null) return;
+            ref = s.ref;
+        }
+        String name = String.join(" ", w.subList(4, end)).replace("\"", "").trim();
+        Subject s = k.store().subject(ref);
+        Map<String, Object> at = null;
+        Map<String, Object> truly = mark && s != null ? Obj.map(s.current().facts.get("located")) : null;
+        if (truly != null) {
+            at = new java.util.TreeMap<>(truly);
+            if (rough) {
+                // Somewhere about there: an area whose middle is off the spot.
+                at.put("x", Obj.num(at, "x", 0) + 24);
+                at.put("z", Obj.num(at, "z", 0) - 18);
+                at.put("radius", 40L);
+            }
+        }
+        String by = env.actor() == null ? "the console" : env.names().person(env.actor());
+        if (by == null) by = "an operator";
+        String why = Places.tell(k, p, ref, name, by, operatorId, at, mark);
+        if (why != null) {
+            refuse(r, "Not told: " + why + ".");
+            return;
+        }
+        r.lines.add("Told " + w.get(2) + " of " + name + " (" + ref.text() + ")" + (mark ? ", marked on their map" + (rough ? " roughly" : "") : "") + ".");
+    }
+
+    /** How near a place a landmark may be to steer by, and how near the player a place is to measure from, in blocks. */
+    static final double LANDMARK = 120, FROM = 80;
+
+    /**
+     * Which way a place lies, as a teller says it once (PLACES-CLUSTER2.md section 3): from the landmark the player knows
+     * nearest it ("North-east of the Waking Chamber."); else in minutes' walk from the place they know nearest them, or
+     * from where they stand. In the server's words, from the language file. {@code pace}: the game's own, in blocks a second.
+     */
+    public String direction(String player, SubjectRef to, Map<String, Object> at, double x, double z, double pace, Names names) {
+        String world = Obj.str(at, "world");
+        double tx = Obj.num(at, "x", 0), tz = Obj.num(at, "z", 0);
+        Entry mark = null, from = null;
+        double markAway = LANDMARK, fromAway = FROM;
+        for (Entry e : k.store().player(player).entries().values()) {
+            if (e.subject.equals(to) || e.subject.kind() != Kind.PLACE || e.identity != Identity.KNOWN || e.display != Display.JOURNAL) continue;
+            Map<String, Object> p = Markers.where(e);
+            if (p == null || !java.util.Objects.equals(world, Obj.str(p, "world"))) continue;
+            double px = Obj.num(p, "x", 0), pz = Obj.num(p, "z", 0);
+            double d = Math.hypot(px - tx, pz - tz);
+            // As near, the bigger one: Green Hollow rather than the camp in it, which stands where it does.
+            if (d >= 8 && (d < markAway - 1 || (d < markAway + 1 && mark != null && e.subject.equals(parent(mark))))) {
+                mark = e;
+                markAway = d;
+            }
+            double h = Math.hypot(px - x, pz - z);
+            if (h < fromAway - 1 || (h < fromAway + 1 && from != null && e.subject.equals(parent(from)))) {
+                from = e;
+                fromAway = h;
+            }
+        }
+        if (mark != null) {
+            Map<String, Object> p = Markers.where(mark);
+            String way = said(names, "knowitall.places.way." + Places.way(Obj.num(p, "x", 0), Obj.num(p, "z", 0), tx, tz));
+            return said(names, "knowitall.places.dir.landmark", "Way", capital(way), "way", way, "landmark", landmark(mark, names));
+        }
+        double fx = x, fz = z;
+        String of = said(names, "knowitall.places.dir.here");
+        if (from != null) {
+            Map<String, Object> p = Markers.where(from);
+            fx = Obj.num(p, "x", 0);
+            fz = Obj.num(p, "z", 0);
+            of = landmark(from, names);
+        }
+        String way = said(names, "knowitall.places.way." + Places.way(fx, fz, tx, tz));
+        double seconds = Math.hypot(tx - fx, tz - fz) / Math.max(0.5, pace);
+        if (seconds < 60) return said(names, "knowitall.places.dir.short", "way", way, "of", of);
+        long minutes = Math.round(seconds / 60);
+        return said(names, minutes == 1 ? "knowitall.places.dir.minute" : "knowitall.places.dir.minutes", "minutes", minutes, "way", way, "of", of);
+    }
+
+    /** A place to steer by: its own name as it is ("Harrow's End", "Emerald Wilds"), what it's described as with "the". */
+    private String landmark(Entry e, Names names) {
+        String n = itsName(e, names);
+        if (!Places.ours(e.subject)) return !n.isEmpty() && Character.isUpperCase(n.charAt(0)) ? n : "the " + n;
+        NameEntry best = k.nameHistory().best(e.player, e.subject);
+        if ((best != null && !Places.generic(best)) || told(e.player, e.subject) != null) return n;
+        // What it is, as Proscenium says it: "a Kweebec camp" is the Kweebec camp; Green Hollow is Green Hollow.
+        String a = Places.hint(k.store().subject(e.subject));
+        if (a.startsWith("a ")) return "the " + a.substring(2);
+        if (a.startsWith("an ")) return "the " + a.substring(3);
+        return a;
+    }
+
+    private SubjectRef parent(Entry e) {
+        Subject s = k.store().subject(e.subject);
+        return s == null ? null : s.parent;
+    }
+
+    /** A line from the language file, with its {params} put in. */
+    static String said(Names names, String key, Object... params) {
+        String t = names.name(null, key);
+        for (int i = 0; i + 1 < params.length; i += 2) t = t.replace("{" + params[i] + "}", String.valueOf(params[i + 1]));
+        return t;
+    }
+
+    /** What an operator's forget of a place does, and doesn't: Proscenium's own forget takes it out of the world. */
+    public static final String ONLY_NOTES = "Only their notes change: Proscenium keeps the place, and walking in makes it new to them again.";
+    public static final String ONLY_NOTES_ALL = "Only their notes change: Proscenium keeps its places, and walking into one makes it new to them again.";
 
     private static String size(Forgotten f) {
         return f.entries + (f.entries == 1 ? " entry, " : " entries, ") + f.counters + (f.counters == 1 ? " count" : " counts");
