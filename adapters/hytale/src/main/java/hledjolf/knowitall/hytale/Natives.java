@@ -67,9 +67,13 @@ final class Natives {
     static final long EVERY = 40;
 
     private final KnowItAllPlugin plugin;
-    /** Per world name, per player id: what the last poll saw. Only touched on that world's thread. */
-    private final Map<String, Map<String, Seen>> seen = new HashMap<>();
-    private final Map<String, Long> lastPoll = new HashMap<>();
+    /**
+     * Per world name, per player id: what the last poll saw. Each world ticks on its own thread, so the maps by world are
+     * shared by every world's thread (two worlds starting at once met in a plain map's computeIfAbsent); the map of one
+     * world's players is only touched on that world's thread.
+     */
+    private final Map<String, Map<String, Seen>> seen = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, Long> lastPoll = new java.util.concurrent.ConcurrentHashMap<>();
     private boolean memoriesWarned;
     private boolean nearWarned;
     /** How close the game gathers a creature's memory, in blocks ({@code NPCMemoryProvider.DEFAULT_RADIUS}). */

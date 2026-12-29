@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 (2026-12-26)
+For Hytale 0.8.2. Requires CommandDeck 1.4.3 or later.
+
+- **Fixed: on a server with more than one world** (or a portal's world), the game's own knowledge sometimes wasn't read in for a moment at start, with a warning in the log. Nothing was lost: it was read on the next look, two seconds later.
+
 ## 1.0.3 (2026-12-22)
 For Hytale 0.8.2. Requires CommandDeck 1.4.3 or later.
 
