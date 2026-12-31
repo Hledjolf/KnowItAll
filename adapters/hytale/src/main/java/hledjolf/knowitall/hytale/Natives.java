@@ -245,8 +245,10 @@ final class Natives {
             }
             if (undiscover != null && !undiscover.isEmpty()) undiscover(w, pr, pr.getUsername(), sn, undiscover);
             toasts(wk, pr, id);
-            TransformComponent at = plugin.scenery() == null ? null : s.getComponent(ref, TransformComponent.getComponentType());
-            if (at != null && at.getPosition() != null) plugin.scenery().guide(w, id, at.getPosition().x, at.getPosition().y, at.getPosition().z);
+            TransformComponent at = s.getComponent(ref, TransformComponent.getComponentType());
+            if (at == null || at.getPosition() == null) continue;
+            plugin.surroundings.near(w, s, wk, id, new org.joml.Vector3d(at.getPosition()));
+            if (plugin.scenery() != null) plugin.scenery().guide(w, id, at.getPosition().x, at.getPosition().y, at.getPosition().z);
         }
         bySeen.keySet().retainAll(online);
     }

@@ -57,7 +57,7 @@ final class HytaleCatalogue implements CatalogueSource {
             + (problems.isEmpty() ? "" : ", " + problems.size() + " problems (first: " + problems.get(0) + ")"));
     }
 
-    /** A true fact from the assets (decision 11): {@code edible} for a consumable, {@code harvestable} for a block F can pick. */
+    /** A true fact from the assets (decision 11): {@code edible} for a food, {@code harvestable} for a block F can pick. */
     private static Map<String, Object> fact(String fact) {
         return fact(fact, true);
     }
@@ -143,7 +143,7 @@ final class HytaleCatalogue implements CatalogueSource {
                 key = e.getValue().getTranslationKey();
             } catch (Throwable ignored) {
             }
-            items.add(new CatalogueItem(ref, origin(map.getAssetPack(e.getKey()), base), key, e.getValue().isConsumable() ? fact("edible") : null));
+            items.add(new CatalogueItem(ref, origin(map.getAssetPack(e.getKey()), base), key, Eating.food(e.getValue()) ? fact("edible") : null));
         }
     }
 

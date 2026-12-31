@@ -1,0 +1,26 @@
+// A place inside another on the Places tab: as PlaceRow.ui, set in, so its marker button stays with it.
+$C = "../Common.ui";
+
+Group {
+  LayoutMode: Left;
+  Anchor: (Left: 20, Bottom: 3);
+
+  Button #Button {
+    LayoutMode: Top;
+    Anchor: (Width: 276, Right: 4);
+    Padding: (Horizontal: 14, Vertical: 6);
+    Style: (...$C.@SecondaryButtonStyle);
+
+    Label #Label {
+      Text: "";
+      Style: (...$C.@SmallSecondaryButtonLabelStyle, Wrap: true, ShrinkTextToFit: false, RenderUppercase: false);
+    }
+  }
+
+  $C.@SmallSecondaryTextButton #Marker {
+    @Text = "Show";
+    @Anchor = (Width: 92);
+    Padding: (Horizontal: 0);
+    Visible: false;
+  }
+}

@@ -1,6 +1,6 @@
 {
   "format": "knowitall.sidecar",
-  "format_version": "1.1",
+  "format_version": "1.4",
   "mod": "Hledjolf:KnowItAll",
   "learning": {
     "lore": {
@@ -177,6 +177,30 @@
           "value": true
         }
       ]
+    },
+    {
+      "id": "showcase_row_piece",
+      "names": "knowitall.showcase.row.piece",
+      "look": "sheet",
+      "item": "KnowItAll_Row_Piece",
+      "trust": "trusted",
+      "teaches": [
+        {
+          "from": "set:showcase_row_verse",
+          "pick": 1
+        }
+      ]
+    }
+  ],
+  "teachers": [
+    {
+      "id": "showcase_row_echo",
+      "names": "knowitall.showcase.row.echo",
+      "teaches": { "from": "set:showcase_row_verse", "lean": "unknown_only" },
+      "by": "hear",
+      "when": { "type": "questgenerator.step", "quest": "Hledjolf:KnowItAll/showcase-whats-new-1-1", "step": "listen", "is": "active" },
+      "every": 5,
+      "line": "knowitall.showcase.row.echo_line"
     }
   ]
 }

@@ -136,11 +136,18 @@ final class Drops {
             return;
         }
         subscription = bus.subscribe(ConditionsBridge.OWNER, DROPPED, null, e -> {
-            try {
-                dropped(e.world(), e.payloadJson());
-            } catch (RuntimeException x) {
-                warnOnce("a drop couldn't be counted: " + x);
-            }
+            String world = e.world();
+            String payload = e.payloadJson();
+            World w = world == null ? null : Universe.get().getWorld(world);
+            // Counted after the bus has moved on: a player's first drop from something teaches many facts, which can
+            // take longer than a subscriber's 2 ms.
+            if (w != null) w.execute(() -> {
+                try {
+                    dropped(world, payload);
+                } catch (RuntimeException x) {
+                    warnOnce("a drop couldn't be counted: " + x);
+                }
+            });
         });
         if (!subscription.ok()) warnOnce("not subscribed to " + DROPPED + ": " + subscription.code() + " " + subscription.message());
     }

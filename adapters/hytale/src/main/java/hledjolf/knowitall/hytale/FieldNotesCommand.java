@@ -108,6 +108,7 @@ final class FieldNotesCommand extends AbstractAsyncCommand {
             ctx.sendMessage(Message.raw("KnowItAll isn't running in this world (see the server log)."));
             return;
         }
+        if (actor != null && FieldNotes.words(raw).equals(java.util.List.of("playtest", "told")) && plugin.playtest(wk, actor, ctx)) return;
         FieldNotes.Env env = new FieldNotes.Env() {
             @Override
             public String actor() {

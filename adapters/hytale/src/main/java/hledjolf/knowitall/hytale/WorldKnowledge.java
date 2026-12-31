@@ -20,6 +20,8 @@ final class WorldKnowledge {
     final knowitall.notes.FieldNotes notes;
     final knowitall.lore.Songs songs;
     final knowitall.engine.Places places;
+    final knowitall.lore.Teachers teachers;
+    final knowitall.engine.Auras auras;
     static final String SETTINGS = "settings.json";
     static final String PLAYERS = "players.json";
     /** How each mod's KnowItAll files loaded here, in words, for the Operators tab. */
@@ -81,15 +83,20 @@ final class WorldKnowledge {
         this.imports = new knowitall.engine.Imports(knowledge);
         this.notes = new knowitall.notes.FieldNotes(knowledge);
         this.songs = new knowitall.lore.Songs(knowledge, sidecars);
+        songs.bard = player -> Bards.bonus(plugin, Bards.HEARINGS, where(player), player);
         this.places = new knowitall.engine.Places(knowledge);
         knowledge.songs(songs);
         notes.sidecars(sidecars);
+        this.teachers = new knowitall.lore.Teachers(knowledge, songs, sidecars);
+        notes.teachers(teachers);
+        this.auras = new knowitall.engine.Auras(knowledge);
         sidecars.stage = new Recogniser(plugin, world, knowledge);
         knowledge.publish(new knowitall.engine.BusEvents.Sink() {
             @Override
             public void emit(String type, String json) {
-                World here = KnowItAllPlugin.here(); // the bus delivers on the world it's told of
-                EventsBridge.emit(plugin, (here == null ? world : here).getName(), type, json);
+                // The bus delivers on the world it's told of: these notes' own, or the instance it happened in.
+                World here = KnowItAllPlugin.here();
+                EventsBridge.emit(plugin, (here != null && KnowItAllPlugin.instance(here) ? here : world).getName(), type, json);
             }
 
             @Override

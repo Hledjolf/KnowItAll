@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import knowitall.engine.Auras;
 import knowitall.engine.Knowledge;
 import knowitall.engine.NameHistory;
 import knowitall.engine.Places;
@@ -175,7 +176,7 @@ public final class FieldNotes {
     /** Facts that are bookkeeping, never shown as lines of their own. */
     static boolean hiddenFact(String fact) {
         return fact.startsWith("source:") || fact.equals("revealed") || fact.equals("totalRevealed") || fact.equals("heard") || fact.equals("known")
-            || fact.equals(knowitall.sidecar.Sidecars.COMPLETED) || NameHistory.bookkeeping(fact);
+            || fact.equals(Auras.WHY) || fact.equals(knowitall.sidecar.Sidecars.COMPLETED) || NameHistory.bookkeeping(fact);
     }
 
     private final Knowledge k;
@@ -209,7 +210,10 @@ public final class FieldNotes {
         if (books != null) {
             books.recognition = settings.bool(Settings.RECOGNITION);
             books.recognitionCommands = settings.bool(Settings.RECOGNITION_COMMANDS);
+            books.randomLean = settings.text(Settings.RANDOM_LEAN);
+            books.unknownWeight = settings.integer(Settings.UNKNOWN_WEIGHT);
         }
+        if (teachers != null) teachers.on = settings.bool(Settings.WORLD_TEACHES);
         toasts.on = settings.bool(Settings.TOASTS);
         toasts.gap = settings.integer(Settings.TOAST_SECONDS) * 1000L;
         k.unknownMembers = settings.bool(Settings.UNKNOWN_MEMBERS);
@@ -224,6 +228,8 @@ public final class FieldNotes {
 
     /** The tab an entry belongs on, or null (a set not yet revealed). */
     public static Tab tab(Entry e) {
+        // Something they saw happen, and wonder about.
+        if (e.subject.kind() == Kind.LORE && e.identity == Identity.UNIDENTIFIED && Auras.HINT.equals(e.hint)) return Tab.RUMOURS;
         // Lines and tunes live in their collection's tree, never as rows of their own.
         if (e.subject.kind() == Kind.LORE || e.subject.kind() == Kind.TUNE) return null;
         if (e.identity == Identity.UNIDENTIFIED) return Tab.RUMOURS;
@@ -539,6 +545,11 @@ public final class FieldNotes {
 
     /** The same, for a reader who knew all of it already ({@code Sidecars.knowsAll}, asked before the read). */
     public Page bookPage(SubjectRef ref, Names names, boolean knewAll) {
+        return bookPage(ref, names, knewAll, null);
+    }
+
+    /** The same, of a random scrap that holds this draw. */
+    public Page bookPage(SubjectRef ref, Names names, boolean knewAll, List<SubjectRef> drawn) {
         List<String> body = new ArrayList<>();
         knowitall.sidecar.Sidecars.Book b = books == null ? null : books.books.get(ref.text());
         if (b == null) {
@@ -550,7 +561,7 @@ public final class FieldNotes {
         } else {
             List<String> about = new ArrayList<>();
             String notes = null;
-            for (Map<String, Object> t : b.teaches) {
+            for (Map<String, Object> t : books.teachings(b, drawn)) {
                 SubjectRef r = SubjectRef.parse(Obj.str(t, "subject"));
                 Subject s = r == null ? null : k.store().subject(r);
                 if (s == null) continue;
@@ -571,6 +582,20 @@ public final class FieldNotes {
     }
 
     private knowitall.sidecar.Sidecars books;
+    private knowitall.lore.Teachers teachers;
+
+    /** What the world teaches by itself, for its setting. */
+    public void teachers(knowitall.lore.Teachers t) {
+        teachers = t;
+    }
+
+    /** Who or what a source's id is, in words: a person, or something in the world that teaches; null when it can't be told. */
+    private String whoText(String id, Names names) {
+        if (id == null) return null;
+        if (!id.startsWith(knowitall.sidecar.Teacher.SOURCE)) return names.person(id);
+        knowitall.sidecar.Teacher t = books == null ? null : books.teachers.get(id.substring(knowitall.sidecar.Teacher.SOURCE.length()));
+        return t == null || t.names == null ? null : names.name(null, t.names);
+    }
 
     /** The mods' books and the recognition setting. */
     public void sidecars(knowitall.sidecar.Sidecars s) {
@@ -612,9 +637,20 @@ public final class FieldNotes {
         List<String> out = new ArrayList<>();
         for (SubjectRef m : k.ordered(set)) {
             String l = memberLabel(player, m, names);
-            if (l != null) out.add(l);
+            if (l != null) out.add(l + taughtIn(player, m, names));
         }
         return out;
+    }
+
+    /** " (Ferans, howling)" after a line the world itself taught them; nothing for any other. */
+    private String taughtIn(String player, SubjectRef line, Names names) {
+        Entry e = line.kind() == Kind.LORE && k.songs() != null && k.songs().knows(player, line) ? k.store().player(player).entry(line) : null;
+        if (e == null) return "";
+        for (Belief.Said s : e.belief("known").said()) {
+            String who = s.source.id != null && s.source.id.startsWith(knowitall.sidecar.Teacher.SOURCE) ? whoText(s.source.id, names) : null;
+            if (who != null) return " (" + who + ")";
+        }
+        return "";
     }
 
     /** The revealed set (or known line) a player means by typed words: a name, a name and a verse number, or an id. */
@@ -762,6 +798,7 @@ public final class FieldNotes {
             if (ref.kind() == Kind.LORE && k.songs() != null) {
                 if (k.songs().knows(player, ref)) body.add("You know this line by heart.");
                 else if (k.songs().partlyKnown(player, ref)) body.add("You've heard it once or twice; you have only the first words.");
+                else if (Auras.HINT.equals(e.hint)) body.add("You've seen it happen, and don't know why. See it again, or find somebody who knows.");
                 else body.add("A line you haven't heard yet.");
             } else if (ref.kind() == Kind.TUNE && k.songs() != null) {
                 body.add(tuneText(player, e, names));
@@ -796,6 +833,7 @@ public final class FieldNotes {
             if (ref.kind() == Kind.SET) collectionLines(player, s, body, names);
             if (ref.kind() == Kind.PEOPLE) peopleLines(player, s, operator, body, names);
             factLines(player, refs, body, names);
+            if (ref.kind() == Kind.PLACE) whySilent(player, e, body, names);
             for (SubjectRef r : refs) yields(player, r, names, body, counts);
             for (SubjectRef r : refs) sources(player, r, names, body, counts);
         }
@@ -807,16 +845,29 @@ public final class FieldNotes {
         return out;
     }
 
+    /** Why a place's aura is silent, once they know the reason: a hint at how to bring it back. */
+    private void whySilent(String player, Entry place, Body body, Names names) {
+        Belief state = place.belief(Auras.STATE);
+        Belief why = place.belief(Auras.WHY);
+        SubjectRef line = state == null || why == null || !Auras.PAUSED.equals(state.value()) || !(why.value() instanceof String) ? null : SubjectRef.parse((String) why.value());
+        if (line == null || k.songs() == null || !k.songs().knows(player, line)) return;
+        body.add("Why:", " " + k.songs().shown(player, line, key -> names.name(null, key)));
+    }
+
     /** Whether the player knows a tune, and where they got it: nothing else says so (playtest 2026-12-03). */
     private String tuneText(String player, Entry e, Names names) {
         if (!k.songs().knows(player, e.subject)) return "You don't know this tune yet. Hear somebody who knows it sing a whole verse, and you'll pick it up.";
         for (Belief.Said s : e.belief("known").said()) {
+            if (s.source.type == SourceType.TEXT && s.source.id != null && s.source.id.startsWith(knowitall.sidecar.Teacher.SOURCE)) {
+                String on = whoText(s.source.id, names);
+                return "You know the tune. You read its notes" + (on == null ? "." : ": " + on + ".");
+            }
             if (s.source.type == SourceType.TEXT) {
                 SubjectRef book = s.source.id == null ? null : SubjectRef.parse(s.source.id);
                 return "You know the tune. You read its notes" + (book == null ? "." : " in \"" + name(book, names) + "\".");
             }
             if (s.source.type != SourceType.EXPERIENCE) continue;
-            String who = s.source.id == null ? null : names.person(s.source.id);
+            String who = whoText(s.source.id, names);
             return "You know the tune. You picked it up by ear" + (who == null ? "." : ", from " + who + ".");
         }
         return "You know the tune.";
@@ -902,8 +953,8 @@ public final class FieldNotes {
         return false;
     }
 
-    static String sourceText(knowitall.model.Source s, Names names) {
-        String named = s.id == null ? null : names.person(s.id);
+    String sourceText(knowitall.model.Source s, Names names) {
+        String named = whoText(s.id, names);
         String who = s.id == null ? "" : " (" + (named == null ? s.id : named) + ")";
         return s.type.text() + who + ("untrusted".equals(s.trust) ? ", not to be trusted" : "");
     }
@@ -1635,7 +1686,9 @@ public final class FieldNotes {
             if (s == null) return;
             f = k.forget(p, s.ref, operatorId);
         }
-        r.lines.add(f.entries + f.counters == 0 ? w.get(2) + " had nothing in their notes about " + f.what + "." : w.get(2) + " forgot " + f.what + ": " + size(f) + ".");
+        String cleared = clears(w.get(2), what, true);
+        r.lines.add(f.entries + f.counters == 0 ? w.get(2) + " had nothing in their notes about " + f.what + "."
+            : (cleared == null ? w.get(2) + " forgot " + f.what : cleared) + ": " + size(f) + ".");
         // It never reaches Proscenium, whose own forget takes a place out of the world for good: say so where it's asked.
         SubjectRef one = SubjectRef.parse(what);
         boolean places = what.equalsIgnoreCase("all") || what.equalsIgnoreCase("kind:place") || (one != null && Places.ours(one));
@@ -1814,6 +1867,18 @@ public final class FieldNotes {
     /** What an operator's forget of a place does, and doesn't: Proscenium's own forget takes it out of the world. */
     public static final String ONLY_NOTES = "Only their notes change: Proscenium keeps the place, and walking in makes it new to them again.";
     public static final String ONLY_NOTES_ALL = "Only their notes change: Proscenium keeps its places, and walking into one makes it new to them again.";
+
+    /** Forgetting many things at once, in words ("Clear what Alice knows of places"), done or asked; null when it's one thing. */
+    static String clears(String who, String what, boolean done) {
+        if (what.equalsIgnoreCase("all")) return (done ? "Cleared all of " : "Clear all of ") + who + "'s Field Notes";
+        Kind kind = what.startsWith("kind:") ? Kind.of(what.substring(5)) : null;
+        return kind == null ? null : (done ? "Cleared what " + who + " knew of " : "Clear what " + who + " knows of ") + many(kind);
+    }
+
+    /** "places", as a player would say it. */
+    static String many(Kind kind) {
+        return kind == Kind.SET ? "collections" : kind == Kind.LORE ? "lore" : kind.text() + "s";
+    }
 
     private static String size(Forgotten f) {
         return f.entries + (f.entries == 1 ? " entry, " : " entries, ") + f.counters + (f.counters == 1 ? " count" : " counts");

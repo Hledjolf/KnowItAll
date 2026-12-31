@@ -31,7 +31,7 @@ import knowitall.store.Store;
  */
 public final class Sidecars {
     public static final String FORMAT = "knowitall.sidecar";
-    public static final String VERSION = "1.3";
+    public static final String VERSION = "1.4";
 
     /** The fact keys every subject may carry (MODEL.md §3.2). */
     static final Set<String> CORE_FACTS = new HashSet<>(Arrays.asList("exists", "encountered", "visited", "named", "located", "learned", "standing",
@@ -147,6 +147,10 @@ public final class Sidecars {
         public String look = "book";
         /** Its tags ({@code topic:<id>}): what {@link Sidecars#recover} draws by. */
         public final Set<String> tags = new TreeSet<>();
+        /** What it draws at random when it's made or first used (format 1.4); empty for a book that says the same every time. */
+        public final List<Pool> pools = new ArrayList<>();
+        /** Where a shelf or a stone can have it (format 1.4), or null for anywhere. */
+        Where where;
         /** A language key for what's written in it, or null: then what it teaches is. */
         public String text;
 
@@ -250,7 +254,7 @@ public final class Sidecars {
                 knowledge.learnAs(player, set.ref, COMPLETED, true,
                     new knowitall.model.Source(knowitall.model.SourceType.WORLD, Knowledge.SELF, "trusted", knowledge.now()));
                 Book b = completions.get(set.ref.text());
-                if (b != null) give(player, b, hledjolf.knowitall.api.Source.text(set.ref.text(), true));
+                if (b != null) give(player, b, null, hledjolf.knowitall.api.Source.text(set.ref.text(), true));
                 recognise(player, set);
                 knowledge.setCompleted(player, set.ref);
             }
@@ -282,8 +286,15 @@ public final class Sidecars {
         }
     }
 
+    /** What teaches by being there ({@code teachers}), by {@code <mod>/<id>}. */
+    public final Map<String, Teacher> teachers = new TreeMap<>();
     /** Lore lines with tags, by reference: {@code topic:<id>}. */
     private final Map<String, Set<String>> loreTags = new TreeMap<>();
+    /** Where tagged lines can be found, for those that say. */
+    private final Map<String, Where> loreWhere = new TreeMap<>();
+    /** The operator settings {@code Learning.RandomLean} and {@code Learning.UnknownWeight}. */
+    public String randomLean = Pool.UNKNOWN;
+    public int unknownWeight = 3;
 
     /** What {@link #recover} taught. */
     public static final class Recovered {
@@ -292,11 +303,18 @@ public final class Sidecars {
         public final SubjectRef ref;
         /** Its name's language key (a line's: its words), or null. */
         public final String names;
+        /** What a random book turned out to hold, or null. */
+        public final List<SubjectRef> drawn;
 
         Recovered(String kind, SubjectRef ref, String names) {
+            this(kind, ref, names, null);
+        }
+
+        Recovered(String kind, SubjectRef ref, String names, List<SubjectRef> drawn) {
             this.kind = kind;
             this.ref = ref;
             this.names = names;
+            this.drawn = drawn;
         }
     }
 
@@ -304,8 +322,10 @@ public final class Sidecars {
      * Lore recovered from a thing in the world (CONTRACT.md §7): {@code what_this_is} teaches the thing itself,
      * {@code this_region} the place it's in, and any other topic one book or line tagged {@code topic:<id>} that the
      * player doesn't know, drawn from {@code seed}. With no topic, any tagged one. Null when there's nothing to learn.
+     * What's kept to certain places ({@code where}) is found only there, and before anything that can be anywhere: a
+     * crypt's shelves give up the crypt's own lore first.
      */
-    public Recovered recover(String player, SubjectRef block, SubjectRef place, String topic, long seed) {
+    public Recovered recover(String player, SubjectRef block, SubjectRef place, Where.Spot spot, String topic, long seed) {
         if ("what_this_is".equals(topic) || "this_region".equals(topic)) {
             boolean here = topic.equals("what_this_is");
             SubjectRef ref = here ? block : place;
@@ -319,27 +339,33 @@ public final class Sidecars {
         }
         String tag = topic == null ? null : "topic:" + topic;
         List<Object[]> pool = new ArrayList<>();
+        List<Object[]> anywhere = new ArrayList<>();
         for (Book b : books.values()) {
-            if (b.tags.isEmpty() || (tag != null && !b.tags.contains(tag))) continue;
+            if (b.tags.isEmpty() || (tag != null && !b.tags.contains(tag)) || (b.where != null && !b.where.holds(spot))) continue;
             knowitall.model.Entry e = store.player(player).entry(b.ref);
-            if (e != null && e.belief("learned") != null && Boolean.TRUE.equals(e.belief("learned").value())) continue;
-            pool.add(new Object[] {"book", b.ref});
+            boolean read = e != null && e.belief("learned") != null && Boolean.TRUE.equals(e.belief("learned").value());
+            if (read && (b.pools.isEmpty() || !anythingNew(player, b))) continue;
+            (b.where == null ? anywhere : pool).add(new Object[] {"book", b.ref});
         }
         for (Map.Entry<String, Set<String>> l : loreTags.entrySet()) {
             SubjectRef ref = SubjectRef.parse(l.getKey());
             Subject s = store.subject(ref);
             if (s == null || s.status() != SubjectStatus.PRESENT || (tag != null && !l.getValue().contains(tag))) continue;
+            Where where = loreWhere.get(l.getKey());
+            if (where != null && !where.holds(spot)) continue;
             knowitall.model.Entry e = store.player(player).entry(ref);
             if (e != null && e.belief("known") != null && Boolean.TRUE.equals(e.belief("known").value())) continue;
-            pool.add(new Object[] {"line", ref});
+            (where == null ? anywhere : pool).add(new Object[] {"line", ref});
         }
+        if (pool.isEmpty()) pool = anywhere;
         if (pool.isEmpty()) return null;
         Object[] drawn = pool.get(knowitall.rand.XorShift32.stream(seed ^ (seed >>> 32), 0).below(pool.size()));
         SubjectRef ref = (SubjectRef) drawn[1];
         Subject s = store.subject(ref);
         if (drawn[0].equals("book")) {
-            if (!readBook(player, ref)) return null;
-            return new Recovered("book", ref, s == null ? null : s.names);
+            List<SubjectRef> holds = draw(player, books.get(ref.text()), seed);
+            if (!readBook(player, ref, holds)) return null;
+            return new Recovered("book", ref, s == null ? null : s.names, holds);
         }
         knowledge.learn(player, ref.text(), "known", true, hledjolf.knowitall.api.Source.text(Knowledge.SELF, true));
         Object text = s.fact("text");
@@ -371,10 +397,133 @@ public final class Sidecars {
         return null;
     }
 
+    // ---- random scraps (LORE-AND-SONGS.md §10.3) -----------------------------------------------------------------
+
+    /** What a pool can give now, in its own order: every line under its sets, and what it names one by one. */
+    private List<Pool.Piece> pieces(Pool pool) {
+        Map<SubjectRef, Integer> out = new java.util.LinkedHashMap<>();
+        for (SubjectRef f : pool.from) {
+            Subject s = store.subject(f);
+            if (s == null || s.status() != SubjectStatus.PRESENT) continue;
+            if (s.set == null) {
+                out.putIfAbsent(f, pool.weights.getOrDefault(f.text(), 1));
+                continue;
+            }
+            for (Map.Entry<SubjectRef, Subject> l : knowledge.leaves(s).entrySet()) {
+                if (l.getKey().kind() == Kind.TUNE) continue; // a scrap has words; a tune is named by itself
+                Integer own = pool.weights.get(l.getKey().text());
+                out.putIfAbsent(l.getKey(), own != null ? own : pool.weights.getOrDefault(l.getValue().ref.text(), 1));
+            }
+        }
+        List<Pool.Piece> l = new ArrayList<>();
+        for (Map.Entry<SubjectRef, Integer> e : out.entrySet()) l.add(new Pool.Piece(e.getKey(), e.getValue()));
+        return l;
+    }
+
+    /** The fact a drawn piece teaches: a line or a tune is known by heart, anything else known of. */
+    private static String drawnFact(SubjectRef ref) {
+        return ref.kind() == Kind.LORE || ref.kind() == Kind.TUNE ? "known" : "exists";
+    }
+
+    private boolean has(String player, SubjectRef ref) {
+        knowitall.model.Entry e = store.player(player).entry(ref);
+        knowitall.model.Belief b = e == null ? null : e.belief(drawnFact(ref));
+        return b != null && Boolean.TRUE.equals(b.value());
+    }
+
+    /** Everything a teacher could ever teach that's there now. */
+    public List<SubjectRef> couldTeach(Teacher t) {
+        List<SubjectRef> out = new ArrayList<>();
+        for (SubjectRef r : t.teaches) {
+            Subject s = store.subject(r);
+            if (s != null && s.status() == SubjectStatus.PRESENT) out.add(r);
+        }
+        for (Pool.Piece p : t.pool == null ? java.util.Collections.<Pool.Piece>emptyList() : pieces(t.pool)) {
+            if (p.ref.kind() == Kind.LORE || p.ref.kind() == Kind.TUNE) out.add(p.ref);
+        }
+        return out;
+    }
+
+    /** What a teacher says to a player this time: all it always says, and what it draws. */
+    public List<SubjectRef> lesson(String player, Teacher t, long seed) {
+        if (t.pool == null) return couldTeach(t);
+        List<Pool.Piece> pieces = pieces(t.pool);
+        pieces.removeIf(p -> p.ref.kind() != Kind.LORE && p.ref.kind() != Kind.TUNE);
+        return Pool.draw(pieces, t.pool.pick, t.pool.lean != null ? t.pool.lean : randomLean, unknownWeight, x -> has(player, x), seed);
+    }
+
+    /** Whether any loaded book draws at random. */
+    public boolean anyRandom() {
+        for (Book b : books.values()) {
+            if (!b.pools.isEmpty()) return true;
+        }
+        return false;
+    }
+
+    private boolean anythingNew(String player, Book b) {
+        for (Pool pool : b.pools) {
+            for (Pool.Piece p : pieces(pool)) {
+                if (!has(player, p.ref)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** What a random book holds this time, for a player who'll have it (null: nobody in particular). Null for a book with nothing random in it. */
+    public List<SubjectRef> draw(String player, Book b, long seed) {
+        if (b == null || b.pools.isEmpty()) return null;
+        List<SubjectRef> out = new ArrayList<>();
+        int i = 0;
+        for (Pool pool : b.pools) {
+            String lean = player == null ? Pool.EVEN : pool.lean != null ? pool.lean : randomLean;
+            for (SubjectRef r : Pool.draw(pieces(pool), pool.pick, lean, unknownWeight, x -> player != null && has(player, x), seed + 7919L * i++)) {
+                if (!out.contains(r)) out.add(r);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Which lines of its song a scrap holds, counted from 1 through everything it could have held; empty when that says
+     * nothing (it draws from things that aren't lines).
+     */
+    public List<Integer> lineNumbers(Book b, List<SubjectRef> drawn) {
+        List<Integer> out = new ArrayList<>();
+        if (b == null || drawn == null) return out;
+        List<SubjectRef> all = new ArrayList<>();
+        for (Pool pool : b.pools) {
+            for (Pool.Piece p : pieces(pool)) {
+                if (!all.contains(p.ref)) all.add(p.ref);
+            }
+        }
+        for (SubjectRef r : drawn) {
+            if (r.kind() != Kind.LORE) return new ArrayList<>();
+            if (all.contains(r)) out.add(all.indexOf(r) + 1);
+        }
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    /** What a book teaches when it holds this draw: what it always says, then what was drawn and is still there. */
+    public List<Map<String, Object>> teachings(Book b, List<SubjectRef> drawn) {
+        List<Map<String, Object>> out = new ArrayList<>(b.teaches);
+        for (SubjectRef r : drawn == null ? java.util.Collections.<SubjectRef>emptyList() : drawn) {
+            Subject s = store.subject(r);
+            if (s == null || s.status() != SubjectStatus.PRESENT) continue;
+            Map<String, Object> t = Obj.object();
+            t.put("subject", r.text());
+            t.put("fact", drawnFact(r));
+            t.put("value", true);
+            out.add(t);
+        }
+        return out;
+    }
+
     /** A bundle's teachings and ???s. */
-    private void give(String player, Book b, hledjolf.knowitall.api.Source from) {
-        if (!b.teaches.isEmpty()) {
-            hledjolf.knowitall.api.Result res = knowledge.learnBundle(player, b.teaches, from);
+    private void give(String player, Book b, List<SubjectRef> drawn, hledjolf.knowitall.api.Source from) {
+        List<Map<String, Object>> teaches = teachings(b, drawn);
+        if (!teaches.isEmpty()) {
+            hledjolf.knowitall.api.Result res = knowledge.learnBundle(player, teaches, from);
             if (!res.ok()) knowledge.log(b.ref + ": " + res);
         }
         for (Map<String, Object> c : b.creates) knowledge.createUnknown(player, Obj.str(c, "unknown"), Obj.str(c, "hint"), from);
@@ -386,9 +535,15 @@ public final class Sidecars {
      * teaches nothing, which is only read.
      */
     public boolean knowsAll(String player, SubjectRef book) {
+        return knowsAll(player, book, null);
+    }
+
+    /** The same, of a random book that holds this draw. */
+    public boolean knowsAll(String player, SubjectRef book, List<SubjectRef> drawn) {
         Book b = books.get(book.text());
-        if (b == null || b.teaches.isEmpty() && b.creates.isEmpty()) return false;
-        for (Map<String, Object> t : b.teaches) {
+        List<Map<String, Object>> teaches = b == null ? null : teachings(b, drawn);
+        if (b == null || teaches.isEmpty() && b.creates.isEmpty()) return false;
+        for (Map<String, Object> t : teaches) {
             SubjectRef s = SubjectRef.parse(Obj.str(t, "subject"));
             knowitall.model.Entry e = s == null ? null : store.player(player).entry(s);
             knowitall.model.Belief have = e == null ? null : e.belief(Obj.str(t, "fact"));
@@ -408,10 +563,15 @@ public final class Sidecars {
      * beliefs from the book, tells its odds as priors, creates its ???s, and marks it read. False if no such book.
      */
     public boolean readBook(String player, SubjectRef book) {
+        return readBook(player, book, null);
+    }
+
+    /** The same, of a random book that holds this draw ({@link #draw}). */
+    public boolean readBook(String player, SubjectRef book, List<SubjectRef> drawn) {
         Book b = books.get(book.text());
         if (b == null || knowledge == null) return false;
         hledjolf.knowitall.api.Source from = hledjolf.knowitall.api.Source.text(book.text(), b.trusted);
-        give(player, b, from);
+        give(player, b, drawn, from);
         for (Map<String, Object> o : b.odds) {
             SubjectRef subject = SubjectRef.parse(Obj.str(o, "subject"));
             if (subject == null) continue;
@@ -588,7 +748,15 @@ public final class Sidecars {
         }
         if (o instanceof Map) {
             Map<String, Object> out = new java.util.LinkedHashMap<>();
-            for (Map.Entry<String, Object> e : Obj.map(o).entrySet()) out.put(e.getKey(), qualify(e.getValue(), mod, declaredAll));
+            for (Map.Entry<String, Object> e : Obj.map(o).entrySet()) {
+                Object v = qualify(e.getValue(), mod, declaredAll);
+                if (e.getKey().equals("weights") && Obj.map(v) != null) { // the one map keyed by references
+                    Map<String, Object> w = new java.util.LinkedHashMap<>();
+                    for (Map.Entry<String, Object> x : Obj.map(v).entrySet()) w.put(String.valueOf(qualify(x.getKey(), mod, declaredAll)), x.getValue());
+                    v = w;
+                }
+                out.put(e.getKey(), v);
+            }
             return out;
         }
         if (o instanceof List) {
@@ -667,6 +835,7 @@ public final class Sidecars {
             if (s.get("nameHistory") != null) names(p, s, null, true, where);
             if (s.get("parent") != null) ref(p, s.get("parent"), where + ".parent", declaredAll);
             if (!tags(s, where).isEmpty() && !"lore".equals(Obj.str(s, "kind"))) throw new Bad(where + ": only a lore subject takes tags");
+            where(s, where);
             Map<String, Object> facts = Obj.map(s, "facts");
             if (facts != null) {
                 for (String key : facts.keySet()) ownFact(p, factKey(p, key, where), where);
@@ -748,6 +917,16 @@ public final class Sidecars {
             if (!trust.equals("trusted") && !trust.equals("untrusted")) throw new Bad(where + ": trust " + trust);
             if (!LOOKS.contains(Obj.str(b, "look", "book"))) throw new Bad(where + ": look " + b.get("look") + " isn't book, scroll or sheet");
             tags(b, where);
+            where(b, where);
+            for (Map<String, Object> t : taught(b, where + ".teaches")) {
+                if (!Pool.is(t)) continue;
+                for (Object f : Pool.named(t)) ref(p, f, where + ".teaches.from", declaredAll);
+                try {
+                    Pool.parse(t);
+                } catch (IllegalArgumentException e) {
+                    throw new Bad(where + ".teaches: " + e.getMessage());
+                }
+            }
             if (b.get("text") != null && Obj.str(b, "text") == null) throw new Bad(where + ": text isn't a language key");
             if (b.get("item") != null && SubjectRef.parse("item:" + b.get("item")) == null) throw new Bad(where + ": item " + b.get("item"));
             bundle(p, b, where, declaredAll);
@@ -758,6 +937,7 @@ public final class Sidecars {
                 if (v < 0 || v > 1) throw new Bad(where + ".odds: odds " + v);
             }
         }
+        for (Map<String, Object> t : objects(p.doc, "teachers", "teachers")) teacher(p, t, declaredAll);
         for (Map<String, Object> u : objects(p.doc, "unknowns", "unknowns")) {
             Map<String, Object> when = Obj.map(u, "when");
             if (when == null || when.size() != 1) throw new Bad("unknowns: when needs exactly one of readBook, identified, collected");
@@ -771,9 +951,31 @@ public final class Sidecars {
         }
     }
 
+    /** One of {@code teachers}: its own shape, and that everything it names is there. */
+    private void teacher(Parsed p, Map<String, Object> m, Set<SubjectRef> declaredAll) {
+        String id = shortId(m, "teachers");
+        String where = "teachers." + id;
+        Teacher t;
+        try {
+            t = Teacher.parse(p.mod + "/" + id, m);
+        } catch (IllegalArgumentException e) {
+            throw new Bad(where + ": " + e.getMessage());
+        }
+        for (SubjectRef r : t.teaches) ref(p, r.text(), where + ".teaches", declaredAll);
+        for (SubjectRef r : t.pool == null ? java.util.Collections.<SubjectRef>emptyList() : t.pool.from) ref(p, r.text(), where + ".teaches.from", declaredAll);
+        for (Teacher.From f : t.from) {
+            for (SubjectRef r : f.creatures) ref(p, r.text(), where + ".from.creature", declaredAll);
+        }
+        if (m.get("when") != null) condition(m.get("when"), where + ".when");
+    }
+
     /** A bundle's {@code teaches} and {@code creates} (a book's, or a set's {@code onComplete}). */
     private void bundle(Parsed p, Map<String, Object> b, String where, Set<SubjectRef> declaredAll) {
-        for (Map<String, Object> t : objects(b, "teaches", where + ".teaches")) {
+        for (Map<String, Object> t : taught(b, where + ".teaches")) {
+            if (Pool.is(t)) {
+                if (!where.startsWith("books.")) throw new Bad(where + ".teaches: only a book draws at random");
+                continue;
+            }
             ref(p, t.get("subject"), where + ".teaches", declaredAll);
             if (Obj.str(t, "fact") == null || !t.containsKey("value")) throw new Bad(where + ".teaches: needs fact and value");
             factKey(p, Obj.str(t, "fact"), where);
@@ -784,10 +986,28 @@ public final class Sidecars {
         }
     }
 
+    /** A bundle's {@code teaches}: a list, or one draw by itself. */
+    private static List<Map<String, Object>> taught(Map<String, Object> b, String what) {
+        Map<String, Object> one = Obj.map(b.get("teaches"));
+        return one == null ? objects(b, "teaches", what) : java.util.Collections.singletonList(one);
+    }
+
+    /** Checks {@code where}, which narrows what a tag offers, so it's nothing without one. */
+    private static void where(Map<String, Object> m, String where) {
+        if (m.get("where") == null) return;
+        if (tags(m, where).isEmpty()) throw new Bad(where + ": where does nothing without tags");
+        try {
+            Where.parse(m.get("where"));
+        } catch (IllegalArgumentException e) {
+            throw new Bad(where + ": " + e.getMessage());
+        }
+    }
+
     /** A bundle's teachings with their fact keys in full. */
     private static List<Map<String, Object>> teachings(Parsed p, Map<String, Object> b) {
         List<Map<String, Object>> teaches = new ArrayList<>();
-        for (Map<String, Object> t : objects(b, "teaches", "teaches")) {
+        for (Map<String, Object> t : taught(b, "teaches")) {
+            if (Pool.is(t)) continue;
             Map<String, Object> x = Obj.object();
             x.put("subject", t.get("subject"));
             x.put("fact", factKey(p, Obj.str(t, "fact"), "teaches"));
@@ -884,6 +1104,9 @@ public final class Sidecars {
             Set<String> tags = tags(s, "subjects");
             if (tags.isEmpty()) loreTags.remove(ref.text());
             else loreTags.put(ref.text(), tags);
+            Where where = Where.parse(s.get("where"));
+            if (where == null) loreWhere.remove(ref.text());
+            else loreWhere.put(ref.text(), where);
             sub.display = Display.of(Obj.str(s, "display", "journal"));
             sub.parent = s.get("parent") == null ? null : SubjectRef.parse(Obj.str(s, "parent"));
             store.saveSubject(sub);
@@ -917,6 +1140,10 @@ public final class Sidecars {
             book.look = Obj.str(b, "look", "book");
             book.text = Obj.str(b, "text");
             book.tags.addAll(tags(b, "books"));
+            book.where = Where.parse(b.get("where"));
+            for (Map<String, Object> t : taught(b, "teaches")) {
+                if (Pool.is(t)) book.pools.add(Pool.parse(t));
+            }
             books.put(ref.text(), book);
             if (b.get("item") != null) bookItems.put(SubjectRef.parse("item:" + b.get("item")).id(), ref);
             r.books++;
@@ -926,6 +1153,10 @@ public final class Sidecars {
             String trigger = when.keySet().iterator().next();
             SubjectRef on = SubjectRef.parse(String.valueOf(when.get(trigger)));
             if (on != null) steps.add(new Step(trigger, on, objects(u, "creates", "creates")));
+        }
+        for (Map<String, Object> t : objects(p.doc, "teachers", "teachers")) {
+            Teacher x = Teacher.parse(p.mod + "/" + Obj.str(t, "id"), t);
+            teachers.put(x.id, x);
         }
         List<Knowledge.Declared> out = new ArrayList<>();
         for (Map<String, Object> s : objects(p.doc, "sources", "sources")) {

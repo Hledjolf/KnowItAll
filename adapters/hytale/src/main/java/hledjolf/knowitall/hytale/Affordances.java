@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import knowitall.id.SubjectRef;
 import knowitall.sidecar.Sidecars;
+import knowitall.sidecar.Where;
 
 /**
  * CustomAffordances' verbs (CONTRACT.md §7 and §11.3), when it's installed. The only class that names it: nothing here
@@ -95,15 +96,16 @@ final class Affordances {
         Object topic = c.args == null ? null : c.args.get("topic");
         SubjectRef block = block(c.target.type);
         SubjectRef place = Containers.place(w, UUID.fromString(c.actor));
+        Where.Spot spot = plugin.surroundings.spot(w, c.actor, c.target.x, c.target.y, c.target.z);
         Sidecars.Recovered r;
         synchronized (plugin.core) {
             if (place != null) wk.knowledge.adapterSubject(place, HytaleCatalogue.GAME, "server.map.region." + place.id(), null);
             long seed = wk.knowledge.now().wall ^ c.actor.hashCode();
-            r = wk.sidecars.recover(c.actor, block, place, topic instanceof String ? (String) topic : null, seed);
+            r = wk.sidecars.recover(c.actor, block, place, spot, topic instanceof String ? (String) topic : null, seed);
             if (r == null) return Outcome.Result.nothing();
             if (r.kind.equals("book")) {
                 SubjectRef book = r.ref;
-                w.execute(() -> Books.show(plugin, w, wk, c.actor, book));
+                w.execute(() -> Books.show(plugin, w, wk, c.actor, book, false, r.drawn));
             }
         }
         String words = FieldNotesCommand.name(null, "knowitall.recover." + r.kind);
@@ -120,6 +122,14 @@ final class Affordances {
     void heard(AffordanceEvent e) {
         shelves.heard(e);
         if (e.item != null) return; // a book put on a shelf or taken back: nothing was looked for
+        World here = e.type == AffordanceEvent.Type.COMPLETED && e.actor != null && e.target != null && e.verb != null
+            && Surroundings.LOOKING.contains(e.verb) ? Universe.get().getWorld(e.target.world) : null;
+        if (here != null) {
+            here.execute(() -> {
+                WorldKnowledge wk = plugin.of(here, e.actor);
+                if (wk != null) plugin.surroundings.look(here, wk, e.actor, block(e.target.type), e.target.x, e.target.y, e.target.z);
+            });
+        }
         if (e.type != AffordanceEvent.Type.COMPLETED || e.actor == null || e.target == null || e.binding != null || e.verb == null) return;
         World w = Universe.get().getWorld(e.target.world);
         SubjectRef block = block(e.target.type);

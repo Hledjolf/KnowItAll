@@ -79,6 +79,38 @@
       "default": true,
       "restart": false
     },
+    "Learning.RandomLean": {
+      "label": "How random scraps pick their lines",
+      "description": "even: every line as likely; unknown: lines the finder doesn't know come up more often; unknown_only: always a new line while there is one. A scrap can have its own way.",
+      "section": "learning",
+      "type": "enum",
+      "options": [
+        "even",
+        "unknown",
+        "unknown_only"
+      ],
+      "default": "unknown",
+      "restart": false
+    },
+    "Learning.UnknownWeight": {
+      "label": "How much more often an unknown line comes up",
+      "description": "Used by unknown, above: 3 is three times as often. 1 is the same as even.",
+      "section": "learning",
+      "type": "int",
+      "min": 1,
+      "max": 10,
+      "step": 1,
+      "default": 3,
+      "restart": false
+    },
+    "Learning.WorldTeaches": {
+      "label": "The world teaches by itself",
+      "description": "Lines and tunes that mods have put in places, by creatures and on stones, learned by being there. Off: only from singers, books and scraps.",
+      "section": "learning",
+      "type": "bool",
+      "default": true,
+      "restart": false
+    },
     "Songs.HearingRadius": {
       "label": "How far a song carries (blocks)",
       "description": "Who hears a recital or a line sung in chat, /fieldnotes sing included.",

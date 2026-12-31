@@ -1,0 +1,188 @@
+{
+  "format": "questgenerator.quests",
+  "format_version": "1.1",
+  "kind": "quest",
+  "id": "showcase-whats-new-1-1",
+  "type": "side",
+  "title": "knowitall.quest.new110.title",
+  "summary": "knowitall.quest.new110.summary",
+  "zone": 1,
+  "band": "errand",
+  "showcase": {
+    "kind": "whats_new",
+    "version": "1.1.0"
+  },
+  "scope": {
+    "progress": "personal"
+  },
+  "availability": {
+    "start": "offer",
+    "repeat": "always"
+  },
+  "things": {
+    "bread": {
+      "kind": "item"
+    },
+    "piece": {
+      "kind": "item"
+    }
+  },
+  "aliases": {
+    "here": {
+      "kind": "location",
+      "anchor": "player"
+    },
+    "at_start": {
+      "kind": "area",
+      "shape": "sphere",
+      "centre": "here",
+      "radius": 2
+    }
+  },
+  "setup": [
+    {
+      "do": "spawn_items",
+      "id": "bread",
+      "thing": "bread",
+      "count": 1,
+      "in": "at_start",
+      "placement": "ground"
+    },
+    {
+      "do": "spawn_items",
+      "id": "piece",
+      "thing": "piece",
+      "count": 1,
+      "in": "at_start",
+      "placement": "ground"
+    }
+  ],
+  "steps": [
+    {
+      "id": "eat",
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "item",
+            "action": "eaten"
+          },
+          "show": "knowitall.quest.new110.eat.show",
+          "hint": "knowitall.quest.new110.eat.hint"
+        }
+      ]
+    },
+    {
+      "id": "taste",
+      "requires": {
+        "type": "step",
+        "step": "eat",
+        "is": "complete"
+      },
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "kind": "item",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.new110.taste.show",
+          "hint": "knowitall.quest.new110.taste.hint"
+        }
+      ]
+    },
+    {
+      "id": "piece",
+      "requires": {
+        "type": "step",
+        "step": "taste",
+        "is": "complete"
+      },
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "subject": "book:Hledjolf:KnowItAll/showcase_row_piece",
+            "action": "read"
+          },
+          "show": "knowitall.quest.new110.piece.show",
+          "hint": "knowitall.quest.new110.piece.hint"
+        }
+      ]
+    },
+    {
+      "id": "listen",
+      "requires": {
+        "type": "step",
+        "step": "piece",
+        "is": "complete"
+      },
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.collection",
+            "set": "set:Hledjolf:KnowItAll/showcase_row_verse",
+            "minCollected": 2
+          },
+          "show": "knowitall.quest.new110.listen.show",
+          "hint": "knowitall.quest.new110.listen.hint"
+        }
+      ]
+    },
+    {
+      "id": "song",
+      "requires": {
+        "type": "step",
+        "step": "listen",
+        "is": "complete"
+      },
+      "objectives": [
+        {
+          "type": "wait",
+          "until": {
+            "type": "knowitall.did",
+            "subject": "set:Hledjolf:KnowItAll/showcase_row_your_boat",
+            "action": "look_up"
+          },
+          "show": "knowitall.quest.new110.song.show",
+          "hint": "knowitall.quest.new110.song.hint"
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "requires": {
+        "type": "step",
+        "step": "song",
+        "is": "complete"
+      },
+      "terminal": "complete",
+      "journal": "knowitall.quest.new110.done"
+    }
+  ],
+  "cleanup": [
+    {
+      "do": "despawn",
+      "spawns": [
+        "bread",
+        "piece"
+      ]
+    }
+  ],
+  "bindings": {
+    "hytale": {
+      "things": {
+        "bread": {
+          "item": "Food_Bread"
+        },
+        "piece": {
+          "item": "KnowItAll_Row_Piece"
+        }
+      }
+    }
+  }
+}

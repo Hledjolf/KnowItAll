@@ -1,4 +1,4 @@
-# Giving players something to know (`knowitall.sidecar` 1.3)
+# Giving players something to know (`knowitall.sidecar` 1.4)
 
 A sidecar is a JSON file in your mod that tells KnowItAll what there is to find out about your content: collections, books, rhymes and songs, names, secrets, and things a player has only heard of.
 
@@ -43,6 +43,7 @@ That's the whole minimal example: a collection of the game's common flowers, whi
 | [`facts`](#facts) | Kinds of knowledge of your own: a folk name, a favourite food |
 | [`unknowns`](#unknowns-the-s) | When a player first hears of something they can't name |
 | [`learning`](#learning-lore-and-songs) | How your lore and songs are learned |
+| [`teachers`](#teachers) | Places, creatures and stones that teach a line or a tune by being there |
 | [`sources`](#sources) | Where an item comes from, when only your mod's code knows |
 
 Every block is optional.
@@ -160,13 +161,34 @@ A book can be held, read, given, and put on a shelf by mods that have shelves. R
 | `look` | no | `book` (the default), `scroll` or `sheet` |
 | `text` | no | A language key: the words on the page. Left out, the page shows the lines it teaches, or what it tells of |
 | `trust` | no | `trusted` (the default) or `untrusted`. What only an untrusted book says is listed under Rumours |
-| `teaches` | no | A list of `{ "subject", "fact", "value" }` |
+| `teaches` | no | A list of `{ "subject", "fact", "value" }`, or of lines drawn at random (below) |
 | `odds` | no | A list of `{ "subject", "action", "item", "odds" }`: how often something drops, from 0 to 1. `item` is the bare item id |
 | `creates` | no | A list of `{ "unknown", "hint" }`: ???s that reading it gives |
 | `tags` | no | A list such as `topic:local_history`. Another mod can draw from everything with a topic: a shelf that gives a page of local history |
+| `where` | no | The places it belongs to, for a book with `tags` (below) |
 | `item` | no | An item of your own that is this book, for kits and loot that can't carry a book's id |
 
 **An item of your own that reads as a book** uses KnowItAll's interaction, `KnowItAll_Read_Book`. A server without KnowItAll can't load an item like that, and refuses to start. If your mod also runs without KnowItAll, put such items in an asset pack of their own, and register it only when KnowItAll is there.
+
+**Lines drawn at random** make one scrap do for a whole song. Put this in `teaches`:
+
+```json
+"teaches": [ { "from": "set:YourName:Herbalist/old_rhyme", "pick": 1, "lean": "unknown" } ]
+```
+
+- **`from`:** a line, a collection, or a list of them. A song's tune is never drawn.
+- **`pick`:** how many lines, 1 to 20 (1 if left out).
+- **`lean`:** `even`, `unknown` (lines the reader doesn't know come up more often) or `unknown_only`. Left out, the server's setting decides.
+- **`weights`:** how often each comes up, 1 to 100: `{ "lore:YourName:Herbalist/rhyme_1": 5 }`.
+- The lines are drawn when a chest that holds the scrap is first opened, when it's given, or when it's first read. From then on that scrap holds those lines, for everyone, and its name says which.
+
+**Lore that belongs somewhere:** `where`, on a tagged book or line of lore, says which shelves and stones may have it.
+
+```json
+"where": { "region": "Zone1_*", "place": [ "crypt", "tomb" ], "underground": true }
+```
+
+All of them are optional, and all that are there must hold. `region` and `place` take one pattern or a list; `place` is a kind of place in Proscenium. A shelf gives what belongs there first, then what can be anywhere.
 
 **Read again,** a book that has nothing new for the reader says "You know all of this already."
 
@@ -261,6 +283,60 @@ A rhyme is lines of `lore` in a set. A song is verses, which are sets of lines, 
 - **Only someone who knows the tune can teach it.** A player with only the words recites them. A book teaches a tune only if it says so: `{ "subject": "tune:...", "fact": "known", "value": true }`.
 - **For a song,** give the whole `"collectedBy": "complete"` and `"progress": "deep"`, each verse `"collectedBy": "learn"` and an `order`, and all of them `"revealMembersAsUnknown": true`. The first line a player learns then shows them the shape of the song.
 
+## `teachers`
+
+A choir in a chapel, wolves howling under the moon, words cut into a stone: the world itself teaches a line or a tune, with no script and no item.
+
+```json
+"teachers": [
+  { "id": "chapel_choir",
+    "names": "yourmod.chapel_choir",
+    "teaches": { "from": "set:evening_hymn", "pick": 1 },
+    "by": "hear",
+    "from": { "place": "church" },
+    "every": 30,
+    "line": "yourmod.choir_heard" },
+  { "id": "old_stone",
+    "teaches": [ "lore:old_verse_3" ],
+    "by": "read",
+    "from": { "block": "Rock_Runic_*", "underground": true } }
+]
+```
+
+| Field | Needed | What it holds |
+| --- | --- | --- |
+| `id` | yes | Its short id |
+| `names` | no | A language key: what it's called where a player's notes say who taught them a line |
+| `teaches` | yes | A list of lines and tunes, all of them each time; or one draw, `{ "from", "pick", "lean", "weights" }`, as in a scrap |
+| `by` | yes | `hear`: one hearing of each line, so it takes as many as the song does. `read`: known at once, as from a trusted book |
+| `from` | this or `when` | Where it teaches (below): one, or a list of which any will do. Left out, it's everywhere `when` holds |
+| `when` | this or `from` | Any condition. It's asked only of players who are there |
+| `every` | no | Seconds before it can teach the same player again, 5 to 86400. 60 if left out |
+| `chance` | no | How likely each of those times is to teach, above 0 and up to 1. 1 if left out |
+| `once` | no | `true`, with `read`: it teaches each player one time, even if it could have said more |
+| `line` | no | A language key: what the player is told as it teaches. The words themselves are shown after it |
+
+**`from`** has any of these, and all that are there must hold:
+
+- **`place`, `region`, `underground`:** as in a book's `where`. `place` is a kind of place in Proscenium, or one place by its reference (`place:Hledjolf:Proscenium/...`).
+- **`creature`:** a creature, a people, or a set of creatures, or a list of them; with `atLeast` (how many, 1 if left out) and `within` (blocks, 1 to 64, 24 if left out). The game's own families are sets: `set:Hledjolf:KnowItAll/family_spiders`.
+- **`block`:** the ids of blocks, where `*` is any run of characters. Only with `read`. A player reads it by examining or browsing it, which takes a mod that offers that on the block, such as CustomAffordances. It teaches each time, so `every` and `chance` aren't for it.
+
+A tune that a teacher names is learned the first time it's heard. A song's tune is never drawn from its set: name it by itself. Once a player knows all a teacher has, it's silent for them. Server owners can turn all of this off (The world teaches by itself).
+
+### Why an aura stops
+
+BuffEffects can keep an aura on a place while conditions hold. A player who's there when one pauses or comes back can learn why, if you've written it down: declare a line of lore for the condition, with the id `<aura's source id>.<condition's label>`.
+
+```json
+{ "id": "village_song.burned", "kind": "lore", "facts": { "text": "yourmod.why.burned" } }
+```
+
+- The mod that places the aura declares it. A source id that begins with your mod's id and a `/` or `:` is used without that part.
+- Seeing it happen once gives a ???, under Rumours. Seeing the same condition change again teaches the line. A book, a scrap or a teacher can teach it too.
+- While the aura is silent, the place's page says so, and says why to a player who knows.
+- Put such lines in a collection, or they have no page to be found on once they're known.
+
 ## `sources`
 
 For a way of getting an item that only your mod's code knows: pressing petals at your press.
@@ -285,4 +361,4 @@ No player knows of it until your mod says so with `reportYield`. Then their note
 
 ## Versions
 
-Within 1.x, fields and values are only ever added, and a file written for 1.0 stays good. `"format_version": "1.3"` is the one to write today: 1.2 added `nameHistory` and the fact `name`, and 1.3 a song's pace, `seconds_per_line` and `seconds_between_verses`.
+Within 1.x, fields and values are only ever added, and a file written for 1.0 stays good. `"format_version": "1.4"` is the one to write today: 1.2 added `nameHistory` and the fact `name`, and 1.3 a song's pace, `seconds_per_line` and `seconds_between_verses`. 1.4 added lines drawn at random in `teaches`, `where`, and `teachers`.

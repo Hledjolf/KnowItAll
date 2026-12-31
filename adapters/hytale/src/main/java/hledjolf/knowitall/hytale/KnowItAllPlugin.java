@@ -83,6 +83,8 @@ public final class KnowItAllPlugin extends JavaPlugin {
     private final Registrations registrations = new Registrations();
     private Containers containers;
     MapMarkers markers;
+    final Surroundings surroundings = new Surroundings(this);
+    Witness witness;
     private Scenery scenery;
 
     public KnowItAllPlugin(JavaPluginInit init) {
@@ -96,6 +98,7 @@ public final class KnowItAllPlugin extends JavaPlugin {
         if (n > 0) info("registered " + n + " condition types with CommandDeck");
         int types = EventsBridge.register(this);
         if (types > 0) info("registered " + types + " event types with CommandDeck");
+        Bards.register(this);
         observers = new Observers(this);
         Books.register(this);
         singing = new Singing(this);
@@ -159,10 +162,20 @@ public final class KnowItAllPlugin extends JavaPlugin {
         return of(here());
     }
 
-    /** The same, for a player: in an instance, that of the world they came from. */
+    /**
+     * A player's notes, asked for on any world's thread: those of the world they're in, not of the thread. A mod may do
+     * all its work on one world's thread for players in every world, as QuestGenerator does. Somebody who isn't online
+     * has only the thread to go by. Null off every world's thread.
+     */
     WorldKnowledge current(String player) {
-        return of(here(), player);
+        World here = here();
+        if (here == null) return null;
+        World there = player == null ? null : worldOf(player);
+        return of(there == null ? here : there, player);
     }
+
+    /** Where the self-test says a player is, who isn't online. */
+    static final Map<String, World> STAND_INS = new java.util.concurrent.ConcurrentHashMap<>();
 
     /**
      * The knowledge of a world, or null. An instance has none of its own (a tester lost a temple's notes to that,
@@ -220,6 +233,8 @@ public final class KnowItAllPlugin extends JavaPlugin {
 
     /** The world an online player is in, or null. */
     static World worldOf(String player) {
+        World said = STAND_INS.get(player);
+        if (said != null) return said;
         try {
             PlayerRef p = Universe.get().getPlayer(UUID.fromString(player));
             return p == null || p.getWorldUuid() == null ? null : Universe.get().getWorld(p.getWorldUuid());
@@ -332,6 +347,7 @@ public final class KnowItAllPlugin extends JavaPlugin {
             } catch (LinkageError e) {
                 scenery = null; // it's optional, and isn't here
             }
+            witness = Witness.start(this);
             synchronized (core) {
                 catalogue = new Catalogue(new HytaleCatalogue(gameVersion(), this::info));
                 if (!catalogue.oddsNotes().isEmpty()) info("drop lists: " + catalogue.oddsNotes().size() + " notes, first " + catalogue.oddsNotes().get(0));
@@ -375,6 +391,22 @@ public final class KnowItAllPlugin extends JavaPlugin {
             Class.forName("hledjolf.knowitall.hytale.SelfTest").getDeclaredMethod("run", KnowItAllPlugin.class).invoke(null, this);
         } catch (ReflectiveOperationException e) {
             warn("no self-test in this build: " + e);
+        }
+    }
+
+    /** {@code /fn playtest told}: a tester's own setup, in dev builds only. False when this build has none. On the world's thread. */
+    boolean playtest(WorldKnowledge wk, String player, com.hypixel.hytale.server.core.command.system.CommandContext ctx) {
+        try {
+            Class.forName("hledjolf.knowitall.hytale.SelfTestTold")
+                .getDeclaredMethod("run", KnowItAllPlugin.class, WorldKnowledge.class, String.class, com.hypixel.hytale.server.core.command.system.CommandContext.class)
+                .invoke(null, this, wk, player, ctx);
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        } catch (ReflectiveOperationException e) {
+            warn("/fieldnotes playtest told failed: " + (e.getCause() == null ? e : e.getCause()));
+            ctx.sendMessage(com.hypixel.hytale.server.core.Message.raw("That failed; the server log says why."));
+            return true;
         }
     }
 

@@ -104,7 +104,7 @@ final class Singing {
                 stop();
                 return true;
             }
-            List<PlayerRef> near = near(world, at, radius);
+            List<PlayerRef> near = Bards.hearers(plugin, world, at, radius, speaker.toString());
             List<String> ids = new ArrayList<>();
             for (PlayerRef p : near) ids.add(p.getUuid().toString());
             Recital.Line l;

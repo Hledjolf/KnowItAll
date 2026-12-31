@@ -22,6 +22,9 @@ public final class Settings {
     public static final String FIRST_WORDS = "Learning.FirstWordsAfter";
     public static final String TRUSTED_BOOKS = "Learning.TrustedBooksTeachAtOnce";
     public static final String IMPORT_NATIVE = "Learning.ImportNativeKnowledge";
+    public static final String RANDOM_LEAN = "Learning.RandomLean";
+    public static final String UNKNOWN_WEIGHT = "Learning.UnknownWeight";
+    public static final String WORLD_TEACHES = "Learning.WorldTeaches";
     public static final String RADIUS = "Songs.HearingRadius";
     public static final String SECONDS_PER_LINE = "Songs.SecondsPerLine";
     public static final String CHAT_LINES = "Songs.ChatLines";
@@ -48,6 +51,11 @@ public final class Settings {
             "Off: reading a trusted book counts as one hearing of each line. Until it's set here, each mod's own choice applies (usually on).").overridingMods(),
         Setting.bool(IMPORT_NATIVE, true, "Count what the game already knows",
             "Memories, discovered regions, learned recipes and reputation, copied into Field Notes as players play."),
+        Setting.choice(RANDOM_LEAN, "unknown", Arrays.asList("even", "unknown", "unknown_only"), "How random scraps pick their lines",
+            "even: every line as likely; unknown: lines the finder doesn't know come up more often; unknown_only: always a new line while there is one. A scrap can have its own way."),
+        Setting.integer(UNKNOWN_WEIGHT, 3, 1, 10, 1, "How much more often an unknown line comes up", "Used by unknown, above: 3 is three times as often. 1 is the same as even."),
+        Setting.bool(WORLD_TEACHES, true, "The world teaches by itself",
+            "Lines and tunes that mods have put in places, by creatures and on stones, learned by being there. Off: only from singers, books and scraps."),
         Setting.integer(RADIUS, 24, 8, 64, 4, "How far a song carries (blocks)", "Who hears a recital or a line sung in chat, /fieldnotes sing included."),
         Setting.number(SECONDS_PER_LINE, 3, 1, 10, 0.5, "Seconds between sung lines", null),
         Setting.choice(CHAT_LINES, "everyone", Arrays.asList("everyone", "singer", "off"), "Show sung lines in chat",

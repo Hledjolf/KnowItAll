@@ -294,6 +294,9 @@ final class Containers {
         Map<String, Long> contents = new TreeMap<>();
         ItemContainer inv = icb.getItemContainer();
         if (inv != null) {
+            synchronized (plugin.core) {
+                Books.drawAll(wk, inv, player.toString());
+            }
             inv.forEach((slot, st) -> add(contents, st));
         }
         // An open chest is in its open state: the chest is the block that's a state of.

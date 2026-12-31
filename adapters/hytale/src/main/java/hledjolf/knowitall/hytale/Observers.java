@@ -71,6 +71,7 @@ import org.joml.Vector3i;
 final class Observers {
     private final KnowItAllPlugin plugin;
     final Drops drops;
+    final Eating eating;
     /** CustomAffordances' verbs, or null without it. */
     volatile Affordances affordances;
     /** Per world name: breaks, kills and farming harvests waiting for their drops. Each list is only touched on its world's thread. */
@@ -144,6 +145,7 @@ final class Observers {
     Observers(KnowItAllPlugin plugin) {
         this.plugin = plugin;
         this.drops = new Drops(plugin, this);
+        this.eating = new Eating(plugin);
     }
 
     /** Test runs only: an NPC counted as a player, since a headless server has none. Null otherwise. */
@@ -172,6 +174,7 @@ final class Observers {
     }
 
     void register() {
+        eating.register();
         var reg = plugin.getEntityStoreRegistry();
         reg.registerSystem(new EntityEventSystem<EntityStore, Damage>(Damage.class) {
             @Override

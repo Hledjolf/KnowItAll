@@ -4,6 +4,8 @@ items.scroll.name = Scroll
 items.sheet.name = Sheet of paper
 items.book.description = Right-click to read it. What it says goes into your Field Notes.
 books.blank = The pages are blank.
+books.scrap.line = {scrap}: line {lines}
+books.scrap.lines = {scrap}: lines {lines}
 books.not_here = You can't make out the words here.
 recognition.complete = {set} complete
 recognition.notes = Field Notes
@@ -67,6 +69,14 @@ shelf.other = That went on the shelf, and you didn't get to look. Hold Alt and p
 shelf.handed = "{page}" slips out from between the books, and you catch it.
 shelf.unread = You haven't read "{page}" yet, so you hang on to it. Hold it and right-click.
 songs.tune = You've picked up the tune of "{tune}". It's in your Field Notes.
+# What a place, creatures or a stone teach by being there. {words} is a line, or its first words.
+teachers.heard = You hear: "{words}"
+teachers.read = It reads: "{words}"
+teachers.faint = There are words in it, but you don't catch them yet.
+# Seeing a place's song or blessing stop, or come back. {words} is the reason, a line of lore.
+witness.hint = Something about why a place falls silent
+witness.wonder = Something changed here, and you don't know why. You've made a note of it.
+witness.why = Now you know why: "{words}"
 # The integration showcase quest "Somewhere to Be", with Proscenium's places. {place} is "a Kweebec camp".
 quest.places.title = Somewhere to Be
 quest.places.summary = Every village, camp and ruin you walk into goes into your notes. Find one, read up on it, put it on your map, and call it what you like.
@@ -92,6 +102,19 @@ quest.new102.peoples.hint = Open Peoples and click one: Trorks, goblins, Kweebec
 quest.new102.sources.show = Look up a material
 quest.new102.sources.hint = Open Materials and click something you've had from more than one thing, such as a log or a scrap of fabric. Comes from lists what you gather first, then what you hunt, find, make and are given.
 quest.new102.done = That's what's new. Your notes are as you left them, only tidier.
+quest.new110.title = What's New in Field Notes 1.1
+quest.new110.summary = Your notes learn from your own mouth now, and songs turn up in pieces.
+quest.new110.eat.show = Eat something
+quest.new110.eat.hint = There's bread on the ground beside you, or use any food you have. Hold right-click until it's gone.
+quest.new110.taste.show = Look up what you ate in Field Notes
+quest.new110.taste.hint = Type /fn, open Materials, and click it. Its page says "Edible: yes", because you've tried it.
+quest.new110.piece.show = Read the piece of a song sheet
+quest.new110.piece.hint = It's on the ground where you began, unless you've picked it up. Hold it and right-click. It has one line of a song, drawn the first time it's read, and leaning to lines you don't know.
+quest.new110.listen.show = Stand and listen for a while
+quest.new110.listen.hint = Somebody far off is singing the same song, and you catch a line every few seconds. Heard twice, a line is yours. It takes half a minute at most.
+quest.new110.song.show = Look up the song
+quest.new110.song.hint = Type /fn, open Collections, and click Row, Row, Row Your Boat. The lines you haven't found show as ???.
+quest.new110.done = One line at a time. The rest is out there somewhere.
 places.near = You've heard of {place}. {direction} Until you've been there, it's under Rumours in your Field Notes.
 places.again = The nearest place you know is {place}. {direction} Walking in again counts.
 places.none = You've heard of no building near here, so keep your eyes open: villages, camps and ruins all count.
@@ -126,6 +149,9 @@ showcase.row.l3 = Merrily, merrily, merrily, merrily,
 showcase.row.l4 = Life is but a dream.
 showcase.row.scrap = Torn scrap of a song
 showcase.row.scrap_text = "Row, row, row your boat," it says. The rest is torn away. Someone must know how it goes.
+showcase.row.piece = Piece of a song sheet
+showcase.row.echo = a voice on the wind
+showcase.row.echo_line = Somewhere far off, somebody is singing.
 showcase.row.sheet = Song sheet: Row, Row, Row Your Boat
 
 # What browsing, examining and paying respects can teach (CustomAffordances). {thing} is filled in.

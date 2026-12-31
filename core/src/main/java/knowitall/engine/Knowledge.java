@@ -704,6 +704,23 @@ public final class Knowledge implements KnowItAll {
         return l == null ? Collections.<Subject>emptyList() : Collections.unmodifiableList(l);
     }
 
+    /**
+     * Whether a set has this member, the same as looking in {@link #members}, but without working the sets out again
+     * after a new place: a condition asked every moment has a millisecond or two to answer in.
+     */
+    public boolean holds(Subject set, SubjectRef ref) {
+        if (set == null || set.set == null || !present(ref)) return false;
+        for (Object o : Obj.list(set.set, "members")) {
+            if (o instanceof String && ref.equals(SubjectRef.parse((String) o))) return true;
+        }
+        Map<String, Object> from = Obj.map(set.set, "membersFrom");
+        if (from == null) return false;
+        String match = Obj.str(from, "match");
+        if (match != null && ref.kind() == Kind.of(Obj.str(from, "kind", "")) && glob(match, ref.id())) return true;
+        // What drops from something is worked out from its loot, and kept.
+        return ref.kind() == Kind.ITEM && from.get("drops-of") != null && members(set).contains(ref);
+    }
+
     private List<SubjectRef> workOutMembers(Subject set) {
         TreeSet<SubjectRef> out = new TreeSet<>();
         Map<String, Object> def = set.set;
@@ -741,7 +758,7 @@ public final class Knowledge implements KnowItAll {
     }
 
     /** {@code *} matches any run of characters; nothing else is special. */
-    static boolean glob(String pattern, String text) {
+    public static boolean glob(String pattern, String text) {
         int p = 0;
         int t = 0;
         int star = -1;
@@ -1929,6 +1946,15 @@ public final class Knowledge implements KnowItAll {
     public static final String TAKEN = "taken";
     public static final String READ = "read";
     public static final String SHELVED = "shelved";
+    public static final String EATEN = "eaten";
+
+    /** A player ate it: they know it can be eaten, first-hand, whatever they'd been told. */
+    public void ate(String player, SubjectRef item) {
+        Source exp = new Source(SourceType.EXPERIENCE, null, "trusted", ports.now());
+        importFact(player, item, "encountered", true, exp);
+        importFact(player, item, "edible", true, exp);
+        deed(player, item, EATEN);
+    }
 
     /** Something a player did or found out themselves, remembered for a while (not kept over a restart). */
     private static final class Deed {
@@ -1976,7 +2002,7 @@ public final class Knowledge implements KnowItAll {
             if (d.wall < since || (subject != null && !subject.equals(d.ref)) || (kind != null && d.ref.kind() != kind)) continue;
             if (fact != null ? !d.what.equals("fact:" + fact) : action != null && !d.what.equals(action) && !d.what.startsWith(action + ":")) continue;
             if (fact == null && action == null && d.what.startsWith("fact:")) continue;
-            if (set == null || members(set).contains(d.ref)) return true;
+            if (set == null || holds(set, d.ref)) return true;
         }
         return false;
     }

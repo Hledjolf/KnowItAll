@@ -41,7 +41,9 @@ In CommandDeck's condition library. They're about the player who acts, and the a
 
 **Use `knowitall.did` for a quest step,** so that a player who knew it all along doesn't pass by standing still. Its actions:
 - **how a thing is got:** `harvest`, `soft`, `break` (with any tool), `break:<tool>`, `kill`, `open`;
+- **food:** `eaten`;
 - **places and notes:** `visit` (walked in, known or not), `look_up` (opened its page in Field Notes), `mark` (put it on their map), `name` (gave it a name of their own);
+- **auras:** `witnessed` (was there when a place's aura from BuffEffects paused or came back), of the place, or of the line that says why;
 - **books:** `read`, and on another mod's shelves `found`, `taken` and `shelved`.
 
 With `fact`, it asks whether they just found something out: `{ "type": "knowitall.did", "kind": "place", "fact": "visited" }`.
@@ -60,6 +62,16 @@ On CommandDeck's event bus, after the change is made.
 
 `change` is `learned`, `strengthened` (one more source says the same), `updated`, `identified` or `promoted`. An operator's `forget` comes as `updated` with no `fact`, once for each entry: ask again for what's left.
 
+## Bonuses
+
+Two kinds in CommandDeck's bonuses, from -1 to 1, for a bard's skill, a song-learning buff or a server's own rule. Give one as you give any other bonus:
+
+| Kind | What it does |
+| --- | --- |
+| `knowitall:hearings_to_learn` | Fewer hearings to learn a line: 0.5 halves them, 1 makes once enough, less than 0 needs more |
+| `knowitall:hearing_radius` | Keen hearing, the listener's: hears songs from further off, 0.5 half as far again |
+| `knowitall:voice_projection` | Voice projection, the singer's: everybody hears them from further off, 0.5 half as far again. The two multiply |
+
 ## The Java API
 
 Compile against `KnowItAll-<version>.jar` and use only `hledjolf.knowitall.api`. Don't put the jar in yours. List `Hledjolf:KnowItAll` under `OptionalDependencies`, or `Dependencies` if you can't do without it. If it's optional, keep your calls in a class of their own, and touch that class only when KnowItAll is installed.
@@ -76,7 +88,7 @@ world.execute(() -> {
 ```
 
 - **Call it on a world's thread.** From any other, a write is refused (`wrong_thread`) and a question is answered as if nobody knew anything. `registerSubjectProvider`, `registerListener` and `removeAll` may be called from anywhere.
-- **Notes are per world,** and the thread says which. In an instance you get the notes of the world the player came from.
+- **Notes are per world:** you get those of the world the player is in, whichever world's thread you call from (the thread's world, for somebody who isn't online). In an instance they're the notes of the world the player came from.
 - **Refusals aren't exceptions.** `Result.ok()` says whether it worked, `reason()` and `detail()` why not: `unknown_subject`, `dormant` (its mod isn't installed), `not_owner`, `invalid`, `wrong_thread`, `unsupported`.
 - **It's quick.** Everything is in memory, and a question is a lookup.
 

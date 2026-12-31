@@ -266,6 +266,7 @@ public final class Places {
         set(player, ref, INSIDE, p.inside.isEmpty() || "derived".equals(p.detail) ? null : counted(p.inside), from);
         set(player, ref, STATE, p.state.isEmpty() ? null : list(p.state), from);
         set(player, ref, HELD_BY, p.heldBy == null ? null : holder(p.heldBy), from);
+        Auras.seen(k, player, ref);
     }
 
     /** A fact a player can see for themselves now: what isn't so any more goes from their notes. */
@@ -300,7 +301,18 @@ public final class Places {
         if (ref != null && k.store().subject(ref) != null) k.provided(OWNER, ref, null);
     }
 
-    /** Of some places, the nearest the player hasn't been to; when they've been to them all, the nearest. Null for none. */
+    /** How much farther off a place below ground counts as, in blocks: a walk to a door, before a dig to a cave. */
+    static final double BELOW = 400;
+
+    /** Whether a player has been to a place, by their entry for it (null for none). */
+    public static boolean visited(Entry e) {
+        return e != null && e.belief("visited") != null;
+    }
+
+    /**
+     * Of some places, the nearest the player hasn't been to; when they've been to them all, the nearest. Null for none.
+     * One below ground is picked only when nothing above it is within {@link #BELOW} blocks more.
+     */
     public Place nearest(String player, List<Place> of, double x, double z) {
         Place best = null;
         double near = 0;
@@ -309,8 +321,8 @@ public final class Places {
             SubjectRef ref = p.at == null ? null : ref(p.id);
             if (ref == null) continue;
             Entry e = k.store().player(player).entry(ref);
-            boolean unseen = e == null || e.belief("visited") == null;
-            double d = away(p, x, z);
+            boolean unseen = !visited(e);
+            double d = away(p, x, z) + (p.underground ? BELOW : 0);
             if (best != null && (unseen != fresh ? fresh : d >= near)) continue;
             best = p;
             near = d;

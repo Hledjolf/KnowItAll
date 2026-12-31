@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.1.0 (2026-12-30)
+For Hytale 0.8.3. Requires CommandDeck 1.4.3 or later.
+
+- **When you're told of the nearest place,** it's one above ground wherever there is one: a cave is chosen only when it's much nearer.
+- **Eating teaches:** eat something and your notes say it's edible, first-hand. Only food is edible now: recipes, bandages and backpack upgrades no longer are.
+- **Songs in pieces:** a scrap can hold a line drawn at random, leaning to lines you don't know. Its name says which line it has. Two new settings: how the draw leans, and how strongly.
+- **The world teaches by itself:** mods can have a place, a flock of creatures or a carved stone teach a line or a tune to whoever is there. Your notes say where you heard it. A new setting turns it off.
+- **Lore that belongs somewhere:** a mod can keep a book or a line to a zone, a kind of place or the underground, and shelves there give it first.
+- **A new showcase quest,** "What's New in Field Notes 1.1".
+- **For operators:** pick what to forget, grant or give from lists on the Operators tab, instead of typing its id.
+- **Fixed: a zone with places both above and below ground** was listed twice on the Places tab with the same words, and clicking one picked both. The second now says "underground", and each opens its own places.
+- **The Places tab is easier to read:** zones stand apart from each other, and a place's "Show" button moves in with it.
+- **Fixed: a quest step that asks what you just did** (`knowitall.did`) could miss it for a moment right after a new place was found.
+- **Fixed: quests on a server with more than one world.** For a player anywhere but the main world, a quest step that asks what they know or did looked in the wrong notes, and didn't move on.
+- **Fixed: the search box** empties when you open another tab, since the search ends there.
+- **For mod authors:** `knowitall.sidecar` 1.4 (`teachers`, `where`, and lines drawn at random), the action `eaten` in `knowitall.did`, and three bonuses that make a bard: `knowitall:hearings_to_learn` (learns sooner), `knowitall:hearing_radius` (keen hearing) and `knowitall:voice_projection` (heard from further off).
+- **For mod authors, with BuffEffects 1.3 or later:** when an aura your mod places falls silent, a player who's there can find out why, if your mod has a line of lore that says so. Seeing it once makes them wonder, seeing it again tells them. `knowitall.did` knows it as `witnessed`.
+
 ## 1.0.4 (2026-12-26)
 For Hytale 0.8.2. Requires CommandDeck 1.4.3 or later.
 

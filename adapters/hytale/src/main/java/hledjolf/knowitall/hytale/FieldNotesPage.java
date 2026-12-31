@@ -44,6 +44,8 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
     static final String DOC = DIR + "FieldNotes.ui";
     static final String ROW = DIR + "Row.ui";
     static final String PLACE_ROW = DIR + "PlaceRow.ui";
+    static final String PLACE_ZONE = DIR + "PlaceRowZone.ui";
+    static final String PLACE_IN = DIR + "PlaceRowIn.ui";
     static final String GROUP_ROW = DIR + "GroupRow.ui";
     static final String LINE = DIR + "Line.ui";
     static final String ICON_ROW = DIR + "IconRow.ui";
@@ -67,6 +69,8 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
     private final IconGrid grid = new IconGrid("#Grid", 10);
     private final IconGrid members = new IconGrid("#Members", 16);
     private final RowList list = new RowList();
+    /** What the search box has in it, as far as we know: typed there, or put there by {@link #draw}. */
+    private String searchBox = "";
     /** The group's name was taken from its field: empty it with the next redraw. */
     private boolean joined;
     /** The same for the Rename field. */
@@ -187,7 +191,8 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
                 case "search": {
                     Object v = data.get("@Search");
                     if (v == null) v = data.get("Search");
-                    window.search(v == null ? "" : String.valueOf(v));
+                    searchBox = v == null ? "" : String.valueOf(v);
+                    window.search(searchBox);
                     ScheduledFuture<?> old = pendingRedraw;
                     if (old != null) old.cancel(false);
                     pendingRedraw = HytaleServer.get().getTaskScheduler().schedule(() -> redrawOnWorld(), TYPING_DELAY_MS, TimeUnit.MILLISECONDS);
@@ -320,7 +325,10 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
         }
     }
 
-    /** Everything that changes, from a fresh view. Never sets the search box's value: that would fight typing. */
+    /**
+     * Everything that changes, from a fresh view. The search box is set only when the search ended or changed by
+     * something other than typing (another tab, a list opened): setting it otherwise would fight the typing.
+     */
     private void draw(UICommandBuilder cmd, UIEventBuilder ev) {
         NotesWindow.View v;
         synchronized (plugin.core) {
@@ -334,11 +342,16 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
             v = window.view(FieldNotesCommand.NAMES, ref -> iconItem(wk, ref));
         }
         draw(v, cmd, ev, grid, members, list);
+        if (!window.search().equals(searchBox)) {
+            searchBox = window.search();
+            cmd.set("#Search.Value", searchBox);
+        }
         if (joined) cmd.set("#GroupName.Value", "");
         joined = false;
         if (renamed) cmd.set("#RenameText.Value", "");
         renamed = false;
-        if (opDone) cmd.set("#OpText.Value", "");
+        if (v.opText != null) cmd.set("#OpText.Value", v.opText);
+        else if (opDone) cmd.set("#OpText.Value", "");
         opDone = false;
     }
 
@@ -433,8 +446,9 @@ final class FieldNotesPage extends InteractiveCustomUIPage<FieldNotesPage.NoEven
                     if (r.marker != null && !r.marker.equals(drawn.get(i).marker)) cmd.set(at + " #Marker.Text", marker(r));
                     continue;
                 }
-                cmd.append("#List", row);
-                cmd.set(at + " #Button #Label.Text", indent(r.depth) + r.label);
+                boolean place = row.equals(PLACE_ROW);
+                cmd.append("#List", !place ? row : r.depth > 0 ? PLACE_IN : r.begins() ? PLACE_ZONE : PLACE_ROW);
+                cmd.set(at + " #Button #Label.Text", indent(place ? r.depth - 1 : r.depth) + r.label);
                 cmd.set(at + " #Button.Disabled", r.selected);
                 ev.addEventBinding(CustomUIEventBindingType.Activating, at + " #Button", EventData.of("Action", "select").append("Subject", r.subject), false);
                 if (r.marker == null) continue;

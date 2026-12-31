@@ -82,11 +82,11 @@ final class Scenery {
                 return;
             }
             case "proscenium.marks_changed":
-                changed(locale);
+                later(e.world(), () -> changed(locale));
                 return;
             case "proscenium.state":
             case "proscenium.named":
-                changed(place);
+                later(e.world(), () -> changed(place));
                 return;
             case "proscenium.removed":
                 if (place == null) return;
@@ -95,6 +95,13 @@ final class Scenery {
                 return;
             default:
         }
+    }
+
+    /** Asking Proscenium about a place can take longer than a subscriber's 2 ms, so it's done once the bus has moved on. */
+    private static void later(String world, Runnable act) {
+        World w = world == null ? null : Universe.get().getWorld(world);
+        if (w == null) act.run();
+        else w.execute(act);
     }
 
     /** A player sees a building as it is now: they've just come in, or are there when it changes. */
@@ -206,6 +213,8 @@ final class Scenery {
         Places.Place p = at == null ? null : nearestUnfound(wk.world, wk, player, at[0], at[1], at[2]);
         SubjectRef ref = p == null ? null : Places.ref(p.id);
         synchronized (plugin.core) {
+            // They've been to them all: nearest gives one of those, which is no news to anybody.
+            if (ref != null && Places.visited(wk.store.player(player).entry(ref))) return null;
             return ref != null && (wk.store.subject(ref) != null || discover(wk, ref)) ? ref : null;
         }
     }
@@ -292,6 +301,40 @@ final class Scenery {
             if (ref != null && (wk.store.subject(ref) != null || discover(wk, ref))) return ref;
         }
         return null;
+    }
+
+    /** The places a position is in, smallest first. */
+    private static List<Places.Place> around(World w, int x, int y, int z) {
+        List<Places.Place> out = new ArrayList<>();
+        Proscenium api = Proscenium.lookup();
+        if (api == null) return out;
+        for (LocaleInfo l : api.localeAt(w.getName(), new Pos(x, y, z))) {
+            Places.Place p = read(l.id());
+            if (p != null) out.add(p);
+        }
+        return out;
+    }
+
+    /** The kinds of the buildings a position is in and of the sites they belong to ({@code crypt}, {@code camp}), and each one's own reference. */
+    java.util.Set<String> kinds(World w, int x, int y, int z) {
+        java.util.Set<String> out = new TreeSet<>();
+        for (Places.Place p : around(w, x, y, z)) {
+            for (Places.Place in : new Places.Place[] {p, p.site}) {
+                if (in == null) continue;
+                if (in.kind != null) out.add(in.kind);
+                SubjectRef ref = Places.ref(in.id);
+                if (ref != null) out.add(ref.text());
+            }
+        }
+        return out;
+    }
+
+    /** Whether a position is in a building Proscenium says is below ground. */
+    boolean underground(World w, int x, int y, int z) {
+        for (Places.Place p : around(w, x, y, z)) {
+            if (p.underground) return true;
+        }
+        return false;
     }
 
     /** What Proscenium says of a building or a site now, or null when it has no such place. */

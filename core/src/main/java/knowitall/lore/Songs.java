@@ -39,6 +39,21 @@ public final class Songs {
     public Integer firstWords;
     public Boolean trustedBooksAtOnce;
 
+    /** How much quicker a player learns by ear than most, as a fraction: a bard's skill, a buff. */
+    public interface Bard {
+        double quicker(String player);
+    }
+
+    /** Set by the adapter, where the game has such bonuses; null: nobody has one. */
+    public Bard bard;
+
+    /** How many hearings teach this player a line: 0.5 quicker halves them, 1 makes once enough, and less than 0 is slower. */
+    int needed(String player, int hearings) {
+        double b = bard == null ? 0 : bard.quicker(player);
+        if (b == 0 || Double.isNaN(b)) return hearings;
+        return (int) Math.max(1, Math.round(hearings * (1 - b)));
+    }
+
     public Songs(Knowledge k, Sidecars sidecars) {
         this.k = k;
         this.sidecars = sidecars;
@@ -135,7 +150,7 @@ public final class Songs {
         Entry e = k.store().player(player).entry(ref);
         if (e == null || e.identity != Identity.KNOWN) k.identifyAs(player, ref, from);
         k.importFact(player, ref, "heard", n, new Source(SourceType.EXPERIENCE, Knowledge.SELF, "trusted", from.at));
-        if (n >= l.hearingsToLearn) return learn(player, ref, from);
+        if (n >= needed(player, l.hearingsToLearn)) return learn(player, ref, from);
         return "partial";
     }
 

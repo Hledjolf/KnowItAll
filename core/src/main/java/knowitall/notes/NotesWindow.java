@@ -99,6 +99,12 @@ public final class NotesWindow {
             this.all = all;
         }
 
+        /** On the Places tab: a zone, a heading or a group, which begins something new, as against a place on its own. */
+        public boolean begins() {
+            SubjectRef ref = SubjectRef.parse(subject);
+            return depth == 0 && (ref == null || !Places.ours(ref));
+        }
+
         /** Whether this row is the same as another, apart from being selected and what its marker button says. */
         public boolean looksLike(Row o) {
             return o != null && subject.equals(o.subject) && label.equals(o.label) && depth == o.depth && (marker == null) == (o.marker == null) && all == o.all;
@@ -170,6 +176,8 @@ public final class NotesWindow {
         /** Looking at a player's notes for an operator: back to the Operators tab, and forget what's selected for them. */
         public boolean opBack;
         public boolean opForgetThis;
+        /** What a click in the lists under a picked player just put in the box, or null to leave the box as it is. */
+        public String opText;
         /** This world's own settings, each with a button to use the server's: {line, key}. */
         public final List<String[]> opRows = new ArrayList<>();
     }
@@ -207,8 +215,16 @@ public final class NotesWindow {
     private boolean opsOpen;
     /** On the Operators tab: {@code op:world}, {@code op:settings} or {@code op:player:<id>}. */
     private String opSelected;
+    /** What's selected is a zone, picked in the Places tab's list of what's underground. */
+    private boolean selectedBelow;
     /** A forget waiting to be pressed again, as its command; null when none. */
     private String pendingForget;
+    /** The lists under the picked player that are open: one of the pickers, and a kind within it; null when closed. */
+    private String opPick;
+    private Kind opKind;
+    /** What was picked last, as the box has it, and whether the window still has to put it there. */
+    private String opChosen;
+    private boolean opPut;
     /** What the last operator's action said. */
     private final List<String> opSaid = new ArrayList<>();
     /** Looking at another player's notes, read only: the operator who is, and the player's name. Null in one's own notes. */
@@ -324,7 +340,15 @@ public final class NotesWindow {
     public void select(String subjectText) {
         if (opsOpen) {
             if (subjectText != null && subjectText.startsWith(OPS)) {
+                if (subjectText.startsWith(PICK)) {
+                    pick(subjectText.substring(PICK.length()));
+                    return;
+                }
                 if (!subjectText.equals(opSelected)) {
+                    if (opPick != null) search = "";
+                    opPick = null;
+                    opKind = null;
+                    opChosen = null;
                     opSaid.clear();
                     pendingForget = null;
                 }
@@ -340,7 +364,8 @@ public final class NotesWindow {
             follow = true;
             return;
         }
-        SubjectRef ref = SubjectRef.parse(subjectText);
+        boolean below = subjectText != null && subjectText.startsWith(BELOW);
+        SubjectRef ref = SubjectRef.parse(below ? subjectText.substring(BELOW.length()) : subjectText);
         if (ref == null) return;
         Entry e = k.store().player(player).entry(ref);
         if (e == null || !FieldNotes.visible(e, sees())) {
@@ -359,6 +384,7 @@ public final class NotesWindow {
             page = 0;
         }
         selected = ref;
+        selectedBelow = below;
         ownGroup = null;
         follow = true;
         lookedUp = null;
@@ -370,6 +396,127 @@ public final class NotesWindow {
 
     /** The Operators tab's rows start with this: {@code op:world}, {@code op:settings}, {@code op:player:<id>}. */
     public static final String OPS = "op:";
+
+    /** A row of the lists under a picked player: {@code op:pick:known}, {@code op:pick:kind:item}, {@code op:pick:put:<text>}. */
+    static final String PICK = OPS + "pick:";
+    private static final String KNOWN = "known";
+    private static final String ANY = "any";
+    private static final String BOOKS = "books";
+    /** How many finds a search through the whole game shows: past that, a longer word is the way. */
+    private static final int MOST_FOUND = 100;
+
+    /** Opens or closes one of the lists under the picked player, or puts what was clicked in the box. */
+    private void pick(String what) {
+        if (opPlayer() == null) return;
+        pendingForget = null;
+        if (what.startsWith("put:")) {
+            opChosen = what.substring(4);
+            opPut = true;
+            return;
+        }
+        if (what.startsWith("kind:")) {
+            Kind kind = Kind.of(what.substring(5));
+            opKind = kind == opKind ? null : kind;
+            return;
+        }
+        opPick = what.equals(opPick) || !java.util.Arrays.asList(KNOWN, ANY, BOOKS).contains(what) ? null : what;
+        opKind = null;
+        opChosen = null;
+        search = "";
+    }
+
+    /** The facts an operator is offered to grant on a kind of thing, as the box takes them. */
+    private static String[] grants(Kind kind) {
+        switch (kind) {
+            case CREATURE:
+                return new String[] {"encountered true", "hostile true", "hostile false"};
+            case ITEM:
+                return new String[] {"encountered true", "edible true"};
+            case BLOCK:
+                return new String[] {"encountered true", "harvestable true"};
+            case PLACE:
+                return new String[] {"visited true", "exists true"};
+            case LORE:
+            case TUNE:
+                return new String[] {"known true"};
+            case BOOK:
+                return new String[] {"learned true"};
+            default:
+                return new String[] {"exists true"};
+        }
+    }
+
+    private Row put(String text, String label, int depth) {
+        return new Row(PICK + "put:" + text, label, text.equals(opChosen), depth);
+    }
+
+    /** A thing to pick, and once it's picked, the facts that can be granted on it. */
+    private void choice(List<Row> out, SubjectRef ref, String label, int depth) {
+        out.add(put(ref.text(), label, depth));
+        if (opChosen == null || !(opChosen.equals(ref.text()) || opChosen.startsWith(ref.text() + " ")) || ref.kind() == Kind.SET) return;
+        for (String g : grants(ref.kind())) out.add(put(ref.text() + " " + g, "to grant: " + g.replace(" true", ": yes").replace(" false", ": no"), depth + 1));
+    }
+
+    /** The lists under the picked player: what they know (to forget), anything in the game (to grant), and books (to give). */
+    private void pickers(List<Row> out, String player, FieldNotes.Names names) {
+        String q = search.trim().toLowerCase(Locale.ROOT);
+        out.add(new Row(PICK + KNOWN, "What they know", false, 1));
+        if (KNOWN.equals(opPick)) {
+            out.add(put("all", "Start their notes over", 2));
+            Map<Kind, List<Object[]>> by = new java.util.TreeMap<>();
+            for (Entry e : k.store().player(player).entries().values()) {
+                String label = notes.name(e.subject, names);
+                if (!q.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(q) && !e.subject.text().toLowerCase(Locale.ROOT).contains(q)) continue;
+                by.computeIfAbsent(e.subject.kind(), x -> new ArrayList<>()).add(new Object[] {label, e.subject});
+            }
+            for (Map.Entry<Kind, List<Object[]>> b : by.entrySet()) {
+                String kind = b.getKey().text();
+                boolean open = b.getKey() == opKind || !q.isEmpty();
+                out.add(new Row(PICK + "kind:" + kind, FieldNotes.capital(kind) + " (" + b.getValue().size() + ")", false, 2));
+                if (!open) continue;
+                if (q.isEmpty()) out.add(put("kind:" + kind, "Start over with " + FieldNotes.many(b.getKey()), 3));
+                sort(b.getValue());
+                for (Object[] x : b.getValue()) choice(out, (SubjectRef) x[1], (String) x[0], 3);
+            }
+        }
+        out.add(new Row(PICK + ANY, "Anything in the game", false, 1));
+        if (ANY.equals(opPick)) {
+            if (q.length() < 3) {
+                out.add(new Row(PICK + ANY, "Type three letters or more in the search box", false, 2));
+            } else {
+                List<Object[]> found = new ArrayList<>();
+                for (Subject s : k.store().subjects()) {
+                    if (s.status() != knowitall.model.SubjectStatus.PRESENT) continue;
+                    String label = notes.name(s.ref, names);
+                    if (label.toLowerCase(Locale.ROOT).contains(q) || s.ref.text().toLowerCase(Locale.ROOT).contains(q)) found.add(new Object[] {label, s.ref});
+                }
+                sort(found);
+                for (Object[] x : found.subList(0, Math.min(MOST_FOUND, found.size()))) {
+                    SubjectRef ref = (SubjectRef) x[1];
+                    choice(out, ref, x[0] + " (" + ref.kind().text() + ")", 2);
+                }
+                if (found.isEmpty()) out.add(new Row(PICK + ANY, "Nothing by that name", false, 2));
+                if (found.size() > MOST_FOUND) out.add(new Row(PICK + ANY, (found.size() - MOST_FOUND) + " more: type more of the name", false, 2));
+            }
+        }
+        List<Object[]> books = new ArrayList<>();
+        for (String id : notes.bookIds()) {
+            SubjectRef ref = SubjectRef.parse(id);
+            String label = notes.name(ref, names);
+            if (BOOKS.equals(opPick) && !q.isEmpty() && !label.toLowerCase(Locale.ROOT).contains(q) && !id.toLowerCase(Locale.ROOT).contains(q)) continue;
+            books.add(new Object[] {label, ref});
+        }
+        if (books.isEmpty() && !BOOKS.equals(opPick)) return;
+        out.add(new Row(PICK + BOOKS, "Books to give", false, 1));
+        if (!BOOKS.equals(opPick)) return;
+        sort(books);
+        for (Object[] x : books) out.add(put(((SubjectRef) x[1]).text(), (String) x[0], 2));
+    }
+
+    /** By name, then by id: two things can share a name. */
+    private static void sort(List<Object[]> l) {
+        l.sort(java.util.Comparator.<Object[], String>comparing(x -> ((String) x[0]).toLowerCase(Locale.ROOT)).thenComparing(x -> ((SubjectRef) x[1]).text()));
+    }
 
     /** Opens the Operators tab: an operator's own notes only. */
     public void openOperators() {
@@ -420,6 +567,10 @@ public final class NotesWindow {
                         String name = notes.knownName(target, place, names);
                         ask.lines.add("Forget " + (name == null ? what : name) + " from " + who(target, names) + "'s Field Notes? "
                             + FieldNotes.ONLY_NOTES + again);
+                    } else if (FieldNotes.clears(who(target, names), what, false) != null) {
+                        boolean places = what.equalsIgnoreCase("all") || what.equals("kind:place");
+                        ask.lines.add(FieldNotes.clears(who(target, names), what, false) + "? This can't be undone."
+                            + (places ? " " + FieldNotes.ONLY_NOTES_ALL : "") + again);
                     } else {
                         ask.lines.add("Forget " + what + " for " + who(target, names) + "? This can't be undone." + again);
                     }
@@ -734,8 +885,11 @@ public final class NotesWindow {
         all.add(new Row(OPS + "settings", "Settings", (OPS + "settings").equals(opSelected), 0));
         for (String id : ids) {
             String label = who(id, names) + (on.contains(id) ? ", online" : "");
-            if (!q.isEmpty() && label.toLowerCase(Locale.ROOT).indexOf(q) < 0) continue;
-            all.add(new Row(OPS + "player:" + id, label, (OPS + "player:" + id).equals(opSelected), 0));
+            boolean open = (OPS + "player:" + id).equals(opSelected);
+            // With one of their lists open, the search is through that.
+            if (!q.isEmpty() && !(open && opPick != null) && label.toLowerCase(Locale.ROOT).indexOf(q) < 0) continue;
+            all.add(new Row(OPS + "player:" + id, label, open, 0));
+            if (open) pickers(all, id, names);
         }
         v.count = ids.size() + (ids.size() == 1 ? " player" : " players") + (on.isEmpty() ? "" : ", " + on.size() + " online");
         int at = -1;
@@ -763,9 +917,11 @@ public final class NotesWindow {
             }
         } else if (picked != null) {
             v.heading = who(picked, names);
-            v.meta = (on.contains(picked) ? "Online. " : "Not online. ") + "Look at their notes as they see them, or type in the box and press a button.";
+            v.meta = (on.contains(picked) ? "Online. " : "Not online. ") + "Look at their notes as they see them. Or pick from the lists under their name, or type in the box, and press a button.";
             v.opView = true;
             v.opTools = true;
+            if (opPut) v.opText = opChosen;
+            opPut = false;
             line(v, "Id:", " " + picked);
             List<String> also = new ArrayList<>(notes.players.all(picked));
             also.remove(v.heading);
@@ -773,7 +929,7 @@ public final class NotesWindow {
             FieldNotes.Reply r = notes.run("op inspect " + picked, env(player, picked, names));
             for (String l : r.lines) line(v, "", l);
             List<String> books = notes.bookIds();
-            if (!books.isEmpty()) line(v, "Books to give:", " " + String.join(", ", books.subList(0, Math.min(books.size(), 12))) + (books.size() > 12 ? " and " + (books.size() - 12) + " more" : ""));
+            if (!books.isEmpty()) line(v, "Books to give:", " " + books.size() + ", in the list under their name.");
             line(v, "In the box:", " a subject, set:<id>, kind:<kind> or all, then Forget; a subject, a fact and a value, then Grant or Correct; a book, then Give book.");
         } else {
             opSelected = OPS + "world";
@@ -842,12 +998,14 @@ public final class NotesWindow {
             if (Places.underground(k.store().subject(e.subject))) below.add(e);
         }
         if (below.isEmpty() || !q.isEmpty()) {
-            placeList(out, rows, q, names);
+            placeList(out, rows, q, names, false, true);
         } else {
             List<Entry> above = new ArrayList<>(rows);
             above.removeAll(below);
+            boolean chosenBelow = selectedBelow;
+            for (Entry e : below) chosenBelow |= e.subject.equals(selected);
             out.add(new Row(SURFACE, "Surface", false, 0));
-            placeList(out, above, q, names);
+            placeList(out, above, q, names, false, !chosenBelow);
             out.add(new Row(UNDERGROUND, "Underground", false, 0));
             Set<SubjectRef> with = new java.util.HashSet<>();
             for (Entry e : below) with.add(e.subject);
@@ -855,7 +1013,7 @@ public final class NotesWindow {
             for (Entry e : rows) {
                 if (with.contains(e.subject) || holdsAny(e.subject, below)) under.add(e); // and the zones they lie in
             }
-            placeList(out, under, q, names);
+            placeList(out, under, q, names, true, chosenBelow);
         }
         for (String g : notes.markers.ownGroups(player)) {
             String name = g.substring(Markers.GROUP.length());
@@ -988,6 +1146,8 @@ public final class NotesWindow {
     /** The headings of the Places tab's two lists: rows that select nothing. */
     static final String SURFACE = "heading:surface";
     static final String UNDERGROUND = "heading:underground";
+    /** What a row's subject begins with when it's a zone's second row, for its places below ground. */
+    static final String BELOW = "below:";
 
     private Map<String, Markers.Tally> tallies() {
         return notes.markers.tallies(player, sees());
@@ -1007,7 +1167,8 @@ public final class NotesWindow {
         return false;
     }
 
-    private void placeList(List<Row> out, List<Entry> rows, String q, FieldNotes.Names names) {
+    /** One list of places. {@code below}: the list of those underground; {@code open}: whether what's selected was picked in this list. */
+    private void placeList(List<Row> out, List<Entry> rows, String q, FieldNotes.Names names, boolean below, boolean open) {
         Map<String, Markers.Tally> tallies = tallies();
         Map<SubjectRef, List<Entry>> in = new TreeMap<>();
         List<Entry> top = new ArrayList<>();
@@ -1018,7 +1179,7 @@ public final class NotesWindow {
         }
         List<SubjectRef> path = new ArrayList<>();
         Entry at = selected == null ? null : k.store().player(player).entry(selected);
-        while (at != null && !path.contains(at.subject) && path.size() < 16) {
+        while (open && at != null && !path.contains(at.subject) && path.size() < 16) {
             path.add(at.subject);
             SubjectRef up = notes.markers.region(player, at);
             at = up == null ? null : k.store().player(player).entry(up);
@@ -1026,10 +1187,10 @@ public final class NotesWindow {
         Map<SubjectRef, Boolean> listed = new TreeMap<>();
         Map<String, Integer> alike = new TreeMap<>();
         for (Entry e : notes.rows(player, Tab.PLACES, sees())) alike.merge(notes.rowName(e, names), 1, Integer::sum);
-        for (Entry e : top) place(out, e, in, path, tallies, listed, alike, names, 0);
+        for (Entry e : top) place(out, e, in, path, tallies, listed, alike, names, 0, below);
         // Regions that lie in each other, all of them: none is a top row, and none may go missing.
         for (Entry e : rows) {
-            if (q.isEmpty() && !listed.containsKey(e.subject) && !under(e, listed)) place(out, e, in, path, tallies, listed, alike, names, 0);
+            if (q.isEmpty() && !listed.containsKey(e.subject) && !under(e, listed)) place(out, e, in, path, tallies, listed, alike, names, 0, below);
         }
     }
 
@@ -1062,7 +1223,7 @@ public final class NotesWindow {
     }
 
     private void place(List<Row> out, Entry e, Map<SubjectRef, List<Entry>> in, List<SubjectRef> path, Map<String, Markers.Tally> tallies,
-        Map<SubjectRef, Boolean> listed, Map<String, Integer> alike, FieldNotes.Names names, int depth) {
+        Map<SubjectRef, Boolean> listed, Map<String, Integer> alike, FieldNotes.Names names, int depth, boolean below) {
         if (listed.put(e.subject, true) != null) return;
         List<Entry> inside = in.get(e.subject);
         Markers.Tally t = tallies.get(e.subject.text());
@@ -1071,10 +1232,14 @@ public final class NotesWindow {
         // A Proscenium place with places inside it is a site, to people: a camp with its houses, a mineshaft's pieces.
         String site = inside != null && Places.ours(e.subject) ? " (site)" : "";
         String standing = here.contains(e.subject) ? "  (you're here)" : "";
-        out.add(new Row(e.subject.text(), placeName(e, alike, names) + site + (inside == null ? "" : "  " + inside.size()) + rowExtra(e) + standing,
-            e.subject.equals(selected), depth, marker, all));
+        // A zone above ground that has places below it too is on both lists: this row is for those below, and says so. Its
+        // marker button would show or hide those above as well, so it's only on the other.
+        boolean twice = below && !Places.underground(k.store().subject(e.subject));
+        out.add(new Row((twice ? BELOW : "") + e.subject.text(), placeName(e, alike, names) + (twice ? ", underground" : "") + site
+            + (inside == null ? "" : "  " + inside.size()) + rowExtra(e) + (twice ? "" : standing),
+            e.subject.equals(selected) && path.contains(e.subject), depth, twice ? null : marker, all && !twice));
         if (inside == null || !path.contains(e.subject)) return;
-        for (Entry x : inside) place(out, x, in, path, tallies, listed, alike, names, depth + 1);
+        for (Entry x : inside) place(out, x, in, path, tallies, listed, alike, names, depth + 1, below);
     }
 
     private String label(Entry e, Map<SubjectRef, String> labels, FieldNotes.Names names) {
